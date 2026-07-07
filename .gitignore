@@ -1,0 +1,13 @@
+.DS_Store
+
+# Python
+backend/.venv/
+backend/__pycache__/
+*.pyc
+
+# Node / React
+frontend/node_modules/
+frontend/dist/
+
+# Variáveis de ambiente (Segurança!)
+.env
