@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest-50: #f0faf3;
+  --color-forest-100: #d8f3dc;
+  --color-forest-200: #b7e4c7;
+  --color-forest-300: #95d5b2;
+  --color-forest-400: #74c69d;
+  --color-forest-500: #52b788;
+  --color-forest-600: #40916c;
+  --color-forest-700: #2d6a4f;
+  --color-forest-800: #1b4332;
+  --color-forest-900: #10281f;
+
+  --color-bark-100: #efe9e1;
+  --color-bark-400: #a98467;
+  --color-bark-600: #7f5539;
+
+  --font-sans: "Segoe UI", system-ui, Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-forest-50);
+  color: var(--color-forest-900);
+}

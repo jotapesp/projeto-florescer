@@ -2,8 +2,9 @@
 
 # Python
 backend/.venv/
-backend/__pycache__/
+**/__pycache__/
 *.pyc
+.pytest_cache/
 
 # Node / React
 frontend/node_modules/
@@ -11,3 +12,6 @@ frontend/dist/
 
 # Variáveis de ambiente (Segurança!)
 .env
+
+PLANO_FRONTEND.md
+PLANO_*

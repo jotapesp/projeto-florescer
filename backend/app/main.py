@@ -1,13 +1,22 @@
 import uuid
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Header
+from fastapi.middleware.cors import CORSMiddleware
 from app.utils.image_helper import compress_image
-from app.database import supabase
+from app.database import supabase, novo_client_autenticacao
 from app.schemas.users import NovoUsuarioSchema, LoginSchema
 
 app = FastAPI(
     title="Florescer do Amanhã API",
     description="Backend para monitoramento do plantio de árvores",
     version="0.1.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 @app.get("/")
@@ -20,7 +29,8 @@ async def cadastrar_arvore(
     nome_crianca: str = Form(...),
     escola: str = Form(...),
     comunidade: str = Form(None),
-    foto: UploadFile = File(...)
+    foto: UploadFile = File(...),
+    x_usuario_id: str = Header(None, description="ID do usuário logado que está cadastrando a árvore")
 ):
     try:
         foto_original_bytes = await foto.read()
@@ -44,7 +54,8 @@ async def cadastrar_arvore(
             "nome_crianca": nome_crianca,
             "escola": escola,
             "comunidade": comunidade,
-            "url_foto_inicial": url_foto
+            "url_foto_inicial": url_foto,
+            "cadastrado_por": x_usuario_id
         }
 
         banco_response = supabase.table("arvores").insert(dados_insercao).execute()
@@ -69,16 +80,19 @@ async def cadastrar_arvore(
         raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
     
 @app.get("/api/arvores")
-async def listar_arvores():
+async def listar_arvores(cadastrado_por: str = None):
     try:
-        banco_response = supabase.table("arvores").select("*").execute()
+        query = supabase.table("arvores").select("*")
+        if cadastrado_por:
+            query = query.eq("cadastrado_por", cadastrado_por)
+        banco_response = query.order("created_at", desc=True).execute()
 
         return {
             "status": "sucesso",
             "quantidade": len(banco_response.data),
             "arvores": banco_response.data
         }
-    
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao buscar árvores: {str(e)}")
 
@@ -86,14 +100,68 @@ async def listar_arvores():
 async def buscar_arvore(arvore_id: int):
     try:
         banco_response = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
-    
+
         return {
             "status": "sucesso",
             "arvore": banco_response.data
         }
-    
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao buscar árvore: {str(e)}")
+
+@app.get("/api/arvore/{arvore_id}/historico")
+async def listar_historico(arvore_id: int):
+    try:
+        banco_response = (
+            supabase.table("historico_arvore")
+            .select("*")
+            .eq("arvore_id", arvore_id)
+            .order("data_atualizacao", desc=True)
+            .execute()
+        )
+
+        return {
+            "status": "sucesso",
+            "historico": banco_response.data
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar histórico: {str(e)}")
+
+@app.post("/api/arvore/{arvore_id}/historico")
+async def adicionar_foto_historico(
+    arvore_id: int,
+    comentario: str = Form(None),
+    foto: UploadFile = File(...),
+    x_usuario_id: str = Header(..., description="ID do usuário logado que está adicionando a foto")
+):
+    try:
+        foto_original_bytes = await foto.read()
+        foto_comprimida_bytes = compress_image(foto_original_bytes)
+        nome_arquivo = f"{uuid.uuid4()}.jpg"
+
+        supabase.storage.from_("fotos-arvores").upload(
+            path=nome_arquivo,
+            file=foto_comprimida_bytes,
+            file_options={"content-type": "image/jpeg"}
+        )
+
+        url_foto = supabase.storage.from_("fotos-arvores").get_public_url(nome_arquivo)
+        dados_insercao = {
+            "arvore_id": arvore_id,
+            "url_foto": url_foto,
+            "comentario": comentario
+        }
+
+        banco_response = supabase.table("historico_arvore").insert(dados_insercao).execute()
+
+        return {
+            "mensagem": "Foto de acompanhamento adicionada",
+            "dados": banco_response.data[0]
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao adicionar foto de acompanhamento: {str(e)}")
 
 
 @app.post("/api/admin/usuarios")
@@ -135,21 +203,15 @@ async def cadastrar_usuario(
 @app.post("/api/auth/login")
 async def login(dados: LoginSchema):
     try:
-        resposta_auth = supabase.auth.sign_in_with_password({
+        client_login = novo_client_autenticacao()
+        resposta_auth = client_login.auth.sign_in_with_password({
             "email": dados.email,
             "password": dados.password
         })
-        
+
         user_id = resposta_auth.user.id
         perfil = supabase.table("perfis").select("role").eq("id", user_id).execute()
 
-        perfil = supabase.table("perfis").select("role").eq("id", user_id).execute()
-
-        print("==== DEBUG CASO FLORESCER ====")
-        print(f"User ID logado: {user_id}")
-        print(f"Retorno do .data: {perfil.data}")
-        print("==============================")
-        
         role = "user" # Valor padrão de segurança
         if perfil.data:
             role = perfil.data[0]["role"]

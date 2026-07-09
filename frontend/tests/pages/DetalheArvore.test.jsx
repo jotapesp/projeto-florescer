@@ -1,0 +1,115 @@
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "../../src/context/AuthContext";
+import DetalheArvore from "../../src/pages/DetalheArvore";
+import api from "../../src/services/api";
+import { salvarUsuarioLogado, usuarioLogado } from "../test-utils";
+
+vi.mock("../../src/services/api", () => ({
+  default: { get: vi.fn(), post: vi.fn() },
+}));
+
+const arvore = {
+  id: 1,
+  especie: "Ypê Amarelo",
+  nome_crianca: "Ely Jr.",
+  escola: "Escola Estadual Milton Pinheiro",
+  comunidade: "Comunidade da Aly",
+  url_foto_inicial: "https://exemplo.com/foto.jpg",
+  data_plantio: "2026-07-07",
+};
+
+function configurarRespostasIniciais(historico = []) {
+  api.get.mockImplementation((url) => {
+    if (url === "/api/arvore/1") {
+      return Promise.resolve({ data: { arvore: [arvore] } });
+    }
+    if (url === "/api/arvore/1/historico") {
+      return Promise.resolve({ data: { historico } });
+    }
+    return Promise.reject(new Error(`URL inesperada: ${url}`));
+  });
+}
+
+function renderDetalhe() {
+  return render(
+    <MemoryRouter initialEntries={["/arvore/1"]}>
+      <AuthProvider>
+        <Routes>
+          <Route path="/arvore/:id" element={<DetalheArvore />} />
+        </Routes>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe("DetalheArvore", () => {
+  it("mostra os dados da árvore e o histórico", async () => {
+    configurarRespostasIniciais([
+      { id: 1, url_foto: "https://x", comentario: "40cm", data_atualizacao: "2026-07-08" },
+    ]);
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    expect(screen.getByText("40cm")).toBeInTheDocument();
+  });
+
+  it("mostra mensagem quando não há histórico ainda", async () => {
+    configurarRespostasIniciais([]);
+
+    renderDetalhe();
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Ainda não há fotos de acompanhamento para esta árvore."),
+      ).toBeInTheDocument(),
+    );
+  });
+
+  it("não mostra o botão de adicionar foto para visitante anônimo", async () => {
+    configurarRespostasIniciais([]);
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    expect(
+      screen.queryByText("+ Adicionar foto de acompanhamento"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra o botão de adicionar foto para usuário logado e envia o formulário", async () => {
+    salvarUsuarioLogado(usuarioLogado());
+    configurarRespostasIniciais([]);
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 99 } } });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+
+    await userEvent.click(
+      screen.getByText("+ Adicionar foto de acompanhamento"),
+    );
+
+    const arquivo = new File(["foto"], "foto.jpg", { type: "image/jpeg" });
+    const inputArquivo = document.querySelector('input[type="file"]');
+    await userEvent.upload(inputArquivo, arquivo);
+    await userEvent.type(
+      screen.getByPlaceholderText(/já está com 40cm/),
+      "Cresceu bastante",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Enviar foto" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        "/api/arvore/1/historico",
+        expect.any(FormData),
+        expect.objectContaining({
+          headers: { "Content-Type": "multipart/form-data" },
+        }),
+      ),
+    );
+  });
+});

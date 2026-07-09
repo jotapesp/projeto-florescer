@@ -1,0 +1,42 @@
+import { Route, Routes } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import ProtectedRoute from "./components/ProtectedRoute";
+import Home from "./pages/Home";
+import DetalheArvore from "./pages/DetalheArvore";
+import Login from "./pages/Login";
+import Perfil from "./pages/Perfil";
+import CadastroArvore from "./pages/CadastroArvore";
+
+function App() {
+  return (
+    <div className="flex min-h-screen flex-col bg-forest-50">
+      <Navbar />
+      <main className="flex-1">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/arvore/:id" element={<DetalheArvore />} />
+          <Route path="/login" element={<Login />} />
+          <Route
+            path="/perfil"
+            element={
+              <ProtectedRoute>
+                <Perfil />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cadastrar-arvore"
+            element={
+              <ProtectedRoute>
+                <CadastroArvore />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Home />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+
+export default App;
