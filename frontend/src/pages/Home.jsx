@@ -84,9 +84,9 @@ export default function Home() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-10">
-      <section className="rounded-2xl bg-white p-6 shadow-lg">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-forest-800">
+      <section className="rounded-2xl bg-white p-4 shadow-lg">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-bold text-forest-800">
             Árvores recentes
           </h2>
           <Link

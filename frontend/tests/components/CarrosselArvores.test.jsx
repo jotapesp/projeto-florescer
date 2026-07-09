@@ -42,7 +42,7 @@ describe("CarrosselArvores", () => {
       screen.getByRole("button", { name: "Rolar carrossel para frente" }),
     );
     expect(Element.prototype.scrollBy).toHaveBeenCalledWith({
-      left: 280,
+      left: 176,
       behavior: "smooth",
     });
 
@@ -50,7 +50,7 @@ describe("CarrosselArvores", () => {
       screen.getByRole("button", { name: "Rolar carrossel para trás" }),
     );
     expect(Element.prototype.scrollBy).toHaveBeenCalledWith({
-      left: -280,
+      left: -176,
       behavior: "smooth",
     });
   });
