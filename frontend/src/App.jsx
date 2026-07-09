@@ -6,6 +6,7 @@ import DetalheArvore from "./pages/DetalheArvore";
 import Login from "./pages/Login";
 import Perfil from "./pages/Perfil";
 import CadastroArvore from "./pages/CadastroArvore";
+import SobreProjeto from "./pages/SobreProjeto";
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/arvore/:id" element={<DetalheArvore />} />
+          <Route path="/sobre-projeto" element={<SobreProjeto />} />
           <Route path="/login" element={<Login />} />
           <Route
             path="/perfil"

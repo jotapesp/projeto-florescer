@@ -4,14 +4,18 @@ import Navbar from "../../src/components/Navbar";
 import { renderComProvedores, salvarUsuarioLogado, usuarioLogado } from "../test-utils";
 
 describe("Navbar", () => {
-  it("mostra o ícone de login e esconde o link de cadastro quando deslogado", () => {
+  it("mostra o ícone de login, esconde o link de cadastro e mostra Sobre o projeto quando deslogado", () => {
     renderComProvedores(<Navbar />);
 
     expect(screen.getByTitle("Entrar")).toHaveAttribute("href", "/login");
     expect(screen.queryByText("Cadastrar árvore")).not.toBeInTheDocument();
+    expect(screen.getByText("Sobre o projeto")).toHaveAttribute(
+      "href",
+      "/sobre-projeto",
+    );
   });
 
-  it("mostra avatar e link de cadastro quando autenticado", () => {
+  it("mostra avatar, link de cadastro e Sobre o projeto quando autenticado", () => {
     salvarUsuarioLogado(usuarioLogado({ email: "ana@florescer.com" }));
 
     renderComProvedores(<Navbar />);
@@ -21,6 +25,10 @@ describe("Navbar", () => {
     expect(screen.getByText("Cadastrar árvore")).toHaveAttribute(
       "href",
       "/cadastrar-arvore",
+    );
+    expect(screen.getByText("Sobre o projeto")).toHaveAttribute(
+      "href",
+      "/sobre-projeto",
     );
   });
 });

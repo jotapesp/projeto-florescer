@@ -4,6 +4,7 @@ import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import Loading from "../components/Loading";
 import FileInput from "../components/FileInput";
+import Timeline from "../components/Timeline";
 
 export default function DetalheArvore() {
   const { id } = useParams();
@@ -84,144 +85,115 @@ export default function DetalheArvore() {
     );
   }
 
-  const dataPlantio = arvore.data_plantio
-    ? new Date(arvore.data_plantio).toLocaleDateString("pt-BR")
-    : null;
+  const marcos = [
+    ...(arvore.url_foto_inicial
+      ? [
+          {
+            id: "plantio",
+            data: arvore.data_plantio,
+            foto: arvore.url_foto_inicial,
+            comentario: "Dia do plantio",
+          },
+        ]
+      : []),
+    ...historico.map((item) => ({
+      id: item.id,
+      data: item.data_atualizacao,
+      foto: item.url_foto,
+      comentario: item.comentario,
+    })),
+  ].sort((a, b) => new Date(a.data) - new Date(b.data));
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
+    <div className="mx-auto max-w-4xl px-4 py-10">
       <Link to="/" className="text-sm text-forest-600 hover:underline">
         ← Voltar
       </Link>
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-forest-200 bg-white shadow-sm">
-        <div className="aspect-video w-full overflow-hidden bg-forest-100">
-          {arvore.url_foto_inicial && (
-            <img
-              src={arvore.url_foto_inicial}
-              alt={`Árvore de ${arvore.nome_crianca}`}
-              className="h-full w-full object-cover"
-            />
-          )}
-        </div>
-
-        <div className="p-6">
-          <span className="text-xs font-semibold uppercase tracking-wide text-forest-500">
-            {arvore.especie}
-          </span>
-          <h1 className="mt-1 text-2xl font-bold text-forest-900">
-            {arvore.nome_crianca}
-          </h1>
-          <p className="mt-1 text-forest-700">{arvore.escola}</p>
-          {arvore.comunidade && (
-            <p className="text-forest-600">{arvore.comunidade}</p>
-          )}
-          {dataPlantio && (
-            <p className="mt-2 text-sm text-forest-500">
-              Plantada em {dataPlantio}
-            </p>
-          )}
-
-          {isAutenticado && (
-            <div className="mt-6">
-              {!mostrarForm ? (
-                <button
-                  onClick={() => setMostrarForm(true)}
-                  className="rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600"
-                >
-                  + Adicionar foto de acompanhamento
-                </button>
-              ) : (
-                <form
-                  onSubmit={handleUpload}
-                  className="flex flex-col gap-3 rounded-xl border border-forest-200 bg-forest-50 p-4"
-                >
-                  <FileInput
-                    id="foto-historico"
-                    label="Foto"
-                    value={foto}
-                    onChange={setFoto}
-                  />
-
-                  <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
-                    Comentário (opcional)
-                    <textarea
-                      value={comentario}
-                      onChange={(e) => setComentario(e.target.value)}
-                      rows={2}
-                      className="rounded-lg border border-forest-200 px-3 py-2 outline-none focus:border-forest-500 focus:ring-2 focus:ring-forest-200"
-                      placeholder="Ex: a muda já está com 40cm e primeiras folhas"
-                    />
-                  </label>
-
-                  {erroUpload && (
-                    <p className="text-sm text-red-600">{erroUpload}</p>
-                  )}
-
-                  <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      disabled={enviando}
-                      className="rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600 disabled:opacity-60"
-                    >
-                      {enviando ? "Enviando..." : "Enviar foto"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMostrarForm(false)}
-                      className="rounded-lg border border-forest-300 px-4 py-2 font-semibold text-forest-700 transition hover:bg-forest-100"
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          )}
-        </div>
+      <div className="mb-8 mt-4">
+        <span className="text-xs font-semibold uppercase tracking-wide text-forest-500">
+          {arvore.nome_crianca}
+        </span>
+        <h1 className="mt-1 text-2xl font-bold text-forest-900">
+          {arvore.especie}
+        </h1>
+        <p className="mt-1 text-forest-700">
+          {arvore.escola}
+          {arvore.comunidade && ` · ${arvore.comunidade}`}
+        </p>
       </div>
 
-      <div className="mt-10">
-        <h2 className="mb-4 text-xl font-semibold text-forest-800">
-          Histórico de acompanhamento
-        </h2>
+      <Timeline marcos={marcos} />
 
-        {historico.length === 0 ? (
-          <p className="text-forest-600">
-            Ainda não há fotos de acompanhamento para esta árvore.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-4">
-            {historico.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-3 rounded-xl border border-forest-200 bg-white p-4 shadow-sm sm:flex-row"
+      {isAutenticado && (
+        <div className="mt-8">
+          {!mostrarForm ? (
+            <button
+              onClick={() => setMostrarForm(true)}
+              aria-label="Adicionar foto de acompanhamento"
+              className="flex items-center gap-1 rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600"
+            >
+              <span className="text-lg leading-none">+</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="h-5 w-5"
               >
-                {item.url_foto && (
-                  <img
-                    src={item.url_foto}
-                    alt="Foto de acompanhamento"
-                    className="h-40 w-full rounded-lg object-cover sm:w-40"
-                  />
-                )}
-                <div className="flex flex-col gap-1">
-                  {item.data_atualizacao && (
-                    <span className="text-xs font-medium text-forest-500">
-                      {new Date(item.data_atualizacao).toLocaleDateString(
-                        "pt-BR",
-                        { day: "2-digit", month: "long", year: "numeric" },
-                      )}
-                    </span>
-                  )}
-                  {item.comentario && (
-                    <p className="text-forest-800">{item.comentario}</p>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <circle cx="8.5" cy="9.5" r="1.5" fill="currentColor" stroke="none" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="m3 16 5-5 4 4 4-4 5 5" />
+              </svg>
+            </button>
+          ) : (
+            <form
+              onSubmit={handleUpload}
+              className="flex flex-col gap-3 rounded-xl border border-forest-200 bg-forest-50 p-4"
+            >
+              <FileInput
+                id="foto-historico"
+                label="Foto"
+                value={foto}
+                onChange={setFoto}
+              />
+
+              <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
+                Comentário (opcional)
+                <textarea
+                  value={comentario}
+                  onChange={(e) => setComentario(e.target.value)}
+                  rows={2}
+                  className="rounded-lg border border-forest-200 px-3 py-2 outline-none focus:border-forest-500 focus:ring-2 focus:ring-forest-200"
+                  placeholder="Ex: a muda já está com 40cm e primeiras folhas"
+                />
+              </label>
+
+              {erroUpload && (
+                <p className="text-sm text-red-600">{erroUpload}</p>
+              )}
+
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={enviando}
+                  className="rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600 disabled:opacity-60"
+                >
+                  {enviando ? "Enviando..." : "Enviar foto"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMostrarForm(false)}
+                  className="rounded-lg border border-forest-300 px-4 py-2 font-semibold text-forest-700 transition hover:bg-forest-100"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
     </div>
   );
 }

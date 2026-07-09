@@ -10,23 +10,33 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-10 border-b border-forest-700 bg-forest-800">
       <nav className="mx-auto flex h-24 max-w-5xl items-center justify-between px-4">
-        <Link to="/" className="flex items-center gap-5 text-forest-50">
-          <img src={logo} alt="" className="h-20 w-auto" />
-          <span className="font-serif font-semibold tracking-tight">
-            Florescer do Amanhã
-          </span>
-        </Link>
+        <div className="flex items-center gap-5">
+          <Link to="/">
+            <img src={logo} alt="Florescer do Amanhã" className="h-20 w-auto" />
+          </Link>
+
+          <div className="flex flex-col gap-1">
+            <Link
+              to="/"
+              className="font-serif font-semibold tracking-tight text-forest-50 hover:text-white"
+            >
+              Florescer do Amanhã
+            </Link>
+
+            <div className="flex gap-4 text-sm font-light text-forest-200">
+              <Link to="/sobre-projeto" className="hover:text-white">
+                Sobre o projeto
+              </Link>
+              {isAutenticado && (
+                <Link to="/cadastrar-arvore" className="hover:text-white">
+                  Cadastrar árvore
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
 
         <div className="flex items-center gap-4">
-          {isAutenticado && (
-            <Link
-              to="/cadastrar-arvore"
-              className="hidden text-sm font-medium text-forest-100 hover:text-white sm:block"
-            >
-              Cadastrar árvore
-            </Link>
-          )}
-
           <Link
             to={isAutenticado ? "/perfil" : "/login"}
             title={isAutenticado ? "Meu perfil" : "Entrar"}

@@ -18,7 +18,7 @@ const arvore = {
   escola: "Escola Estadual Milton Pinheiro",
   comunidade: "Comunidade da Aly",
   url_foto_inicial: "https://exemplo.com/foto.jpg",
-  data_plantio: "2026-07-07",
+  data_plantio: "2026-07-07T12:00:00",
 };
 
 function configurarRespostasIniciais(historico = []) {
@@ -46,27 +46,37 @@ function renderDetalhe() {
 }
 
 describe("DetalheArvore", () => {
-  it("mostra os dados da árvore e o histórico", async () => {
+  it("mostra o cabeçalho da árvore e a linha do tempo com o histórico", async () => {
     configurarRespostasIniciais([
-      { id: 1, url_foto: "https://x", comentario: "40cm", data_atualizacao: "2026-07-08" },
+      {
+        id: 1,
+        url_foto: "https://x",
+        comentario: "40cm",
+        data_atualizacao: "2026-07-08T12:00:00",
+      },
     ]);
 
     renderDetalhe();
 
     await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
-    expect(screen.getByText("40cm")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Escola Estadual Milton Pinheiro/),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Dia do plantio")).toHaveLength(2);
+    expect(screen.getAllByText("40cm")).toHaveLength(2);
   });
 
-  it("mostra mensagem quando não há histórico ainda", async () => {
+  it("mostra apenas o marco do dia do plantio quando ainda não há histórico", async () => {
     configurarRespostasIniciais([]);
 
     renderDetalhe();
 
     await waitFor(() =>
-      expect(
-        screen.getByText("Ainda não há fotos de acompanhamento para esta árvore."),
-      ).toBeInTheDocument(),
+      expect(screen.getAllByText("Dia do plantio")).toHaveLength(2),
     );
+    expect(
+      screen.queryByText("Ainda não há fotos de acompanhamento para esta árvore."),
+    ).not.toBeInTheDocument();
   });
 
   it("não mostra o botão de adicionar foto para visitante anônimo", async () => {
@@ -76,7 +86,7 @@ describe("DetalheArvore", () => {
 
     await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
     expect(
-      screen.queryByText("+ Adicionar foto de acompanhamento"),
+      screen.queryByRole("button", { name: "Adicionar foto de acompanhamento" }),
     ).not.toBeInTheDocument();
   });
 
@@ -90,7 +100,7 @@ describe("DetalheArvore", () => {
     await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
 
     await userEvent.click(
-      screen.getByText("+ Adicionar foto de acompanhamento"),
+      screen.getByRole("button", { name: "Adicionar foto de acompanhamento" }),
     );
 
     const arquivo = new File(["foto"], "foto.jpg", { type: "image/jpeg" });
