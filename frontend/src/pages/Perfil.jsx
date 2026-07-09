@@ -6,6 +6,9 @@ import Loading from "../components/Loading";
 import IconButton from "../components/IconButton";
 import GaleriaFotos from "../components/GaleriaFotos";
 import FormularioEnviarFoto from "../components/FormularioEnviarFoto";
+import FormularioPost from "../components/FormularioPost";
+import PainelDireito from "../components/PainelDireito";
+import { useFecharComEsc } from "../hooks/useFecharComEsc";
 import CadastroArvore from "./CadastroArvore";
 
 function IconePessoa() {
@@ -108,59 +111,22 @@ function IconeCasa() {
   );
 }
 
-function useFecharComEsc(ativo, aoFechar) {
-  useEffect(() => {
-    if (!ativo) return;
-
-    function handleKeyDown(event) {
-      if (event.key === "Escape") aoFechar();
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [ativo, aoFechar]);
-}
-
-function PainelDireito({ aberto, titulo, onFechar, children }) {
+function IconePost() {
   return (
-    <>
-      {aberto && (
-        <div className="fixed inset-0 z-40 bg-black/40" onClick={onFechar} />
-      )}
-
-      <aside
-        aria-hidden={!aberto}
-        className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col overflow-y-auto bg-white shadow-2xl transition-transform duration-300 ease-in-out ${
-          aberto ? "translate-x-0" : "translate-x-full"
-        }`}
-      >
-        <div className="flex items-center justify-between border-b border-forest-100 px-6 py-4">
-          <h2 className="text-lg font-semibold text-forest-800">{titulo}</h2>
-          <button
-            onClick={onFechar}
-            aria-label="Fechar"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-forest-500 transition hover:bg-forest-100 hover:text-forest-900"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="h-5 w-5"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M6 18 18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-        </div>
-
-        <div className="p-6">{children}</div>
-      </aside>
-    </>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M4 5h16M4 12h16M4 19h10"
+      />
+    </svg>
   );
 }
 
@@ -282,6 +248,12 @@ function PainelAdmin() {
           active={painelAtivo === "enviar-foto"}
         />
         <IconButton
+          icon={<IconePost />}
+          label="Novo post"
+          onClick={() => setPainelAtivo("criar-post")}
+          active={painelAtivo === "criar-post"}
+        />
+        <IconButton
           icon={<IconeGaleria />}
           label="Buscar todas as fotos"
           onClick={abrirTodasAsFotos}
@@ -346,7 +318,9 @@ function PainelAdmin() {
         titulo={
           painelAtivo === "cadastrar-usuario"
             ? "Cadastrar novo usuário"
-            : "Enviar foto"
+            : painelAtivo === "criar-post"
+              ? "Novo post"
+              : "Enviar foto"
         }
         onFechar={() => setPainelAtivo(null)}
       >
@@ -405,6 +379,14 @@ function PainelAdmin() {
               setPainelAtivo(null);
               if (visaoCentral === "minhas-fotos") abrirMinhasFotos();
             }}
+            onCancelar={() => setPainelAtivo(null)}
+          />
+        )}
+
+        {painelAtivo === "criar-post" && (
+          <FormularioPost
+            modo="criar"
+            onSucesso={() => setPainelAtivo(null)}
             onCancelar={() => setPainelAtivo(null)}
           />
         )}

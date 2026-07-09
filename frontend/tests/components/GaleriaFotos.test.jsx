@@ -68,4 +68,18 @@ describe("GaleriaFotos", () => {
       ).toBeInTheDocument(),
     );
   });
+
+  it("em modoSelecao, clicar numa foto chama onSelecionar em vez de abrir o lightbox", async () => {
+    const onSelecionar = vi.fn();
+    render(
+      <GaleriaFotos fotos={fotos} modoSelecao onSelecionar={onSelecionar} />,
+    );
+
+    await userEvent.click(screen.getByAltText("Mutirão de plantio"));
+
+    expect(onSelecionar).toHaveBeenCalledWith(fotos[0]);
+    expect(
+      screen.queryByRole("button", { name: "Fechar" }),
+    ).not.toBeInTheDocument();
+  });
 });

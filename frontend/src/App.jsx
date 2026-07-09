@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
+import TodasArvores from "./pages/TodasArvores";
 import DetalheArvore from "./pages/DetalheArvore";
 import Login from "./pages/Login";
 import Perfil from "./pages/Perfil";
@@ -15,6 +16,7 @@ function App() {
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/arvores" element={<TodasArvores />} />
           <Route path="/arvore/:id" element={<DetalheArvore />} />
           <Route path="/sobre-projeto" element={<SobreProjeto />} />
           <Route path="/login" element={<Login />} />

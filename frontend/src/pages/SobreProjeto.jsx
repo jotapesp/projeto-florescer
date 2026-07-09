@@ -1,10 +1,14 @@
-export default function SobreProjeto() {
-  return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <h1 className="mb-6 text-3xl font-bold text-forest-800">
-        Projeto Florescer do Amanhã
-      </h1>
+import { useState } from "react";
 
+const ABAS = [
+  { id: "projeto", label: "Sobre o projeto" },
+  { id: "parceiros", label: "Parceiros" },
+  { id: "metas", label: "Metas" },
+];
+
+function AbaProjeto() {
+  return (
+    <>
       <div className="flex flex-col gap-4 text-forest-800">
         <p>
           Cada planta registrada nesta página representa muito mais do que
@@ -59,6 +63,106 @@ export default function SobreProjeto() {
         “Quem planta pertencimento hoje, fortalece o futuro das próximas
         gerações.”
       </blockquote>
+
+      <div className="mt-10 border-t border-forest-200 pt-6">
+        <p className="font-semibold text-forest-900">Milton Pinheiro Silva</p>
+        <p className="text-sm text-forest-700">Psicólogo CRP 14/08189-0</p>
+        <p className="text-sm text-forest-500">Idealizador</p>
+        <p className="mt-2 text-sm text-forest-600">
+          miltonpinheiro65@gmail.com
+        </p>
+      </div>
+    </>
+  );
+}
+
+function AbaParceiros() {
+  const parceiros = [
+    "Prefeitura Municipal de Figueirão/MS",
+    "Secretaria Municipal de Educação e Esporte",
+    "Secretaria Municipal de Turismo, Cultura e Meio Ambiente",
+    "CMEI Francisco Rogério Barbosa Oliveira",
+    "Casa da Memória",
+  ];
+
+  return (
+    <div className="text-forest-800">
+      <p className="mb-4">
+        O Projeto Florescer do Amanhã conta com o apoio institucional de:
+      </p>
+      <ul className="flex flex-col gap-2">
+        {parceiros.map((parceiro) => (
+          <li
+            key={parceiro}
+            className="rounded-lg border border-forest-200 bg-white px-4 py-3"
+          >
+            {parceiro}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function AbaMetas() {
+  const metas = [
+    "Envolver 41 crianças matriculadas no CMEI Francisco Rogério Barbosa Oliveira e suas famílias",
+    "Produzir até 200 mudas de espécies nativas do Cerrado",
+    "Realizar 22 oficinas e atividades educativas ao longo do período de execução",
+    'Implantar o sistema "Árvore da Memória", com identificação das árvores por QR Code',
+    "Contribuir para a arborização de espaços públicos do município de Figueirão/MS",
+  ];
+
+  return (
+    <div className="text-forest-800">
+      <h2 className="mb-3 text-xl font-bold text-forest-800">
+        Metas da fase piloto (2026)
+      </h2>
+      <p className="mb-4">
+        A fase piloto do projeto, iniciada em 2026, tem como metas:
+      </p>
+      <ul className="flex flex-col gap-2">
+        {metas.map((meta) => (
+          <li
+            key={meta}
+            className="rounded-lg border border-forest-200 bg-white px-4 py-3"
+          >
+            {meta}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function SobreProjeto() {
+  const [abaAtiva, setAbaAtiva] = useState("projeto");
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-10">
+      <h1 className="mb-6 text-3xl font-bold text-forest-800">
+        Projeto Florescer do Amanhã
+      </h1>
+
+      <div className="mb-8 flex gap-2">
+        {ABAS.map((aba) => (
+          <button
+            key={aba.id}
+            onClick={() => setAbaAtiva(aba.id)}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              abaAtiva === aba.id
+                ? "bg-forest-700 text-white"
+                : "bg-forest-100 text-forest-700 hover:bg-forest-200"
+            }`}
+          >
+            {aba.label}
+          </button>
+        ))}
+      </div>
+
+      {abaAtiva === "projeto" && <AbaProjeto />}
+      {abaAtiva === "parceiros" && <AbaParceiros />}
+      {abaAtiva === "metas" && <AbaMetas />}
     </div>
   );
 }

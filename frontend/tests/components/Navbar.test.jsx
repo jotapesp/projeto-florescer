@@ -9,6 +9,7 @@ describe("Navbar", () => {
 
     expect(screen.getByTitle("Entrar")).toHaveAttribute("href", "/login");
     expect(screen.queryByText("Cadastrar árvore")).not.toBeInTheDocument();
+    expect(screen.getByText("Árvores")).toHaveAttribute("href", "/arvores");
     expect(screen.getByText("Sobre o projeto")).toHaveAttribute(
       "href",
       "/sobre-projeto",
@@ -26,6 +27,7 @@ describe("Navbar", () => {
       "href",
       "/cadastrar-arvore",
     );
+    expect(screen.getByText("Árvores")).toHaveAttribute("href", "/arvores");
     expect(screen.getByText("Sobre o projeto")).toHaveAttribute(
       "href",
       "/sobre-projeto",

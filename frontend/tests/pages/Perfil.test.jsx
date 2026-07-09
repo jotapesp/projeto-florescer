@@ -51,7 +51,7 @@ function configurarApiUsuario({ arvores = [], minhasFotos = [] } = {}) {
 }
 
 describe("Perfil - visão admin", () => {
-  it("mostra os 6 botões do menu lateral e a árvore por padrão", async () => {
+  it("mostra os 7 botões do menu lateral e a árvore por padrão", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
     configurarApiAdmin({
       arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
@@ -63,6 +63,7 @@ describe("Perfil - visão admin", () => {
 
     expect(screen.getByRole("button", { name: "Cadastrar usuário" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Enviar foto" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Novo post" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Buscar todas as fotos" }),
     ).toBeInTheDocument();
@@ -73,6 +74,21 @@ describe("Perfil - visão admin", () => {
     expect(
       screen.getByRole("button", { name: "Voltar à página inicial" }),
     ).toBeInTheDocument();
+  });
+
+  it("abre o painel de novo post", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin();
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Novo post" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Novo post" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Texto")).toBeInTheDocument();
   });
 
   it("os botões de buscar fotos não mostram o '+' (só os de criar/cadastrar mostram)", async () => {

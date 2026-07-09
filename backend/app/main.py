@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.utils.image_helper import compress_image
 from app.database import supabase, novo_client_autenticacao
 from app.schemas.users import NovoUsuarioSchema, LoginSchema
+from app.schemas.blog import PostSchema, EditarPostSchema
 
 app = FastAPI(
     title="Florescer do Amanhã API",
@@ -345,6 +346,120 @@ async def buscar_email_usuario(
         return {"email": resposta.user.email}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao buscar usuário: {str(e)}")
+    
+@app.post("/api/posts")
+async def criar_post(
+    dados: PostSchema,
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")
+):
+    try:
+        checa_perfil = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+        if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+            raise HTTPException(status_code=403, detail="Acesso negado: Apenas administradores podem publicar posts.")
+        
+        dados_insercao = {
+            "autor": x_usuario_id,
+            "texto": dados.texto,
+        }
+
+        banco_response = supabase.table("posts").insert(dados_insercao).execute()
+        dados_post = banco_response.data[0]
+
+        if dados.imagens:
+
+            imagens_para_inserir = [{
+                "post_id": banco_response.data[0]["id"],
+                "img_url": url} 
+                for url in dados.imagens[:2]
+            ]
+            banco_response = supabase.table("img_posts").insert(imagens_para_inserir).execute()
+
+
+        return {"mensagem": "Post publicado", "dados": dados_post}
+    
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao publicar post: {str(e)}")
+    
+@app.get("/api/posts")
+async def listar_posts(pagina: int = 1):
+    try:
+        tamanho_pagina = 5
+        inicio = (pagina - 1) * tamanho_pagina
+        fim = inicio + tamanho_pagina - 1
+
+        banco_response = (
+            supabase.table("posts")
+            .select("*", count="exact")
+            .order("created_at", desc=True)
+            .range(inicio, fim)
+            .execute()
+        )
+
+        total = banco_response.count or 0
+
+        return {
+            "status": "sucesso",
+            "posts": banco_response.data,
+            "total": total,
+            "pagina": pagina,
+            "total_paginas": -(-total // tamanho_pagina) if total else 0
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar posts: {str(e)}")
+    
+@app.get("/api/posts/{post_id}/imagens")
+async def listar_imagens_post(post_id: int):
+    try:
+        banco_response = (
+            supabase.table("img_posts")
+            .select("*").eq("post_id", post_id)
+            .execute()
+        )
+        return {"status": "sucesso", "imagens": banco_response.data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar imagens do post: {str(e)}")
+    
+@app.post("/api/posts/{post_id}/apagar")
+async def apagar_post(
+    post_id: int,
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")):
+    try:
+        checa_perfil = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+        if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+            raise HTTPException(status_code=403, detail="Acesso negado: Apenas administradores podem apagar posts.")
+        banco_response = (
+            supabase.table("posts")
+            .delete().eq("id", post_id)
+            .execute()
+        )
+        return {"status": f"Post {post_id} apagado"}
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao apagar post: {str(e)}")
+
+@app.post("/api/posts/{post_id}/editar")
+async def editar_post(
+    post_id: int,
+    dados: EditarPostSchema,
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")):
+    try:
+        checa_perfil = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+        if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+            raise HTTPException(status_code=403, detail="Acesso negado: Apenas administradores podem apagar posts.")
+        banco_response = (
+            supabase.table("posts")
+            .update({"texto": dados.texto}).eq("id", post_id)
+            .execute()
+        )
+        return {"status": f"Post {post_id} editado"}
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao editar post: {str(e)}")
 
 @app.get("/api/health")
 def health_check():

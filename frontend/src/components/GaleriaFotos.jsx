@@ -1,11 +1,19 @@
 import { useState } from "react";
 import Lightbox from "./Lightbox";
 
-export default function GaleriaFotos({ fotos }) {
+export default function GaleriaFotos({ fotos, modoSelecao = false, onSelecionar }) {
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
   if (fotos.length === 0) {
     return <p className="text-forest-600">Nenhuma foto encontrada.</p>;
+  }
+
+  function handleClique(foto) {
+    if (modoSelecao) {
+      onSelecionar?.(foto);
+      return;
+    }
+    setFotoAmpliada(foto);
   }
 
   return (
@@ -14,7 +22,7 @@ export default function GaleriaFotos({ fotos }) {
         {fotos.map((foto) => (
           <button
             key={foto.id}
-            onClick={() => setFotoAmpliada(foto)}
+            onClick={() => handleClique(foto)}
             className="overflow-hidden rounded-xl border border-forest-200 shadow-sm transition hover:shadow-md"
           >
             <img
@@ -31,7 +39,7 @@ export default function GaleriaFotos({ fotos }) {
         ))}
       </div>
 
-      {fotoAmpliada && (
+      {!modoSelecao && fotoAmpliada && (
         <Lightbox
           src={fotoAmpliada.url_foto}
           alt={fotoAmpliada.legenda || "Foto da galeria"}

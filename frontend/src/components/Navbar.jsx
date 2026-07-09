@@ -24,6 +24,9 @@ export default function Navbar() {
             </Link>
 
             <div className="flex gap-4 text-sm font-light text-forest-200">
+              <Link to="/arvores" className="hover:text-white">
+                Árvores
+              </Link>
               <Link to="/sobre-projeto" className="hover:text-white">
                 Sobre o projeto
               </Link>
