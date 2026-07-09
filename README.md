@@ -102,6 +102,19 @@ pytest
 npm test
 ```
 
+## Documentação
+
+Documentação técnica completa em [`docs/`](docs/):
+
+- [`docs/structure.md`](docs/structure.md) — estrutura de pastas do repositório
+- [`docs/arquitetura.md`](docs/arquitetura.md) — stack, decisões de arquitetura e o modelo de autenticação
+- [`docs/api.md`](docs/api.md) — referência de todas as rotas do backend
+- [`docs/banco-de-dados.md`](docs/banco-de-dados.md) — tabelas, migrations e storage do Supabase
+- [`docs/testes.md`](docs/testes.md) — como rodar e como as suítes de teste são organizadas
+- [`docs/deploy.md`](docs/deploy.md) — Docker/Colima localmente e notas de deploy
+- [`docs/sobre-o-projeto.md`](docs/sobre-o-projeto.md) — texto institucional completo
+- [`docs/plano-qualidade.md`](docs/plano-qualidade.md) — checklist de Page Quality (Google Search Quality Rater Guidelines)
+
 ## Licença
 
 Este projeto está sob a licença MIT — veja [LICENSE](LICENSE) para mais detalhes.
