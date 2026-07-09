@@ -35,7 +35,7 @@ Isso não é só "nota de rater" — é o requisito mais citado no documento par
 - [x] **Nenhum anúncio/conteúdo distrativo** — o documento penaliza pesado ads que atrapalham o conteúdo principal; não temos esse problema.
 - [x] **Design limpo, sem elementos enganosos** (sem botões falsos, sem cliques disfarçados, sem design manipulativo) — o oposto do que o documento classifica como "Deceptive Design" (Lowest).
 - [x] **Título descreve a página** (`<title>Florescer do Amanhã</title>`) — ainda que estático (ver abaixo).
-- [x] **Suíte de testes automatizados** (93 testes — ver [`testes.md`](testes.md)) — não é critério do documento, mas indica manutenção/funcionalidade cuidadosa, o que sustenta um site "bem mantido" (característica citada em High/Highest).
+- [x] **Suíte de testes automatizados** (116 testes — ver [`testes.md`](testes.md)) — não é critério do documento, mas indica manutenção/funcionalidade cuidadosa, o que sustenta um site "bem mantido" (característica citada em High/Highest).
 
 ## E-E-A-T — o que falta para reforçar
 

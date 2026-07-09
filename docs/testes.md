@@ -1,6 +1,6 @@
 # Testes
 
-**93 testes automatizados** no total — 45 no backend (pytest), 48 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
+**116 testes automatizados** no total — 45 no backend (pytest), 71 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
 
 ## Backend — `backend/tests/` (pytest)
 
@@ -33,7 +33,7 @@ npm run test:watch                              # modo watch
 npx vitest run tests/pages/Login.test.jsx       # um arquivo
 ```
 
-`tests/setup.js` importa os matchers do `@testing-library/jest-dom` e limpa `localStorage` após cada teste. `tests/test-utils.jsx` expõe `renderComProvedores` (envolve o componente em `MemoryRouter` + `AuthProvider`) e helpers para pré-popular o usuário logado no `localStorage` antes da montagem.
+`tests/setup.js` importa os matchers do `@testing-library/jest-dom`, limpa `localStorage` e chama `vi.clearAllMocks()` após cada teste — sem isso, mocks como `api.post`/`api.get` acumulam chamadas de um teste pro outro dentro do mesmo arquivo (já causou um falso positivo real: um teste que checava `toHaveBeenCalledOnce()` via contando também a chamada do teste anterior). `tests/test-utils.jsx` expõe `renderComProvedores` (envolve o componente em `MemoryRouter` + `AuthProvider`) e helpers para pré-popular o usuário logado no `localStorage` antes da montagem.
 
 Páginas que chamam a API mockam `services/api` com uma factory explícita:
 ```js
@@ -56,7 +56,8 @@ Se um teste que usa `localStorage` ou upload de arquivo começar a falhar "do na
 frontend/tests/
 ├── setup.js
 ├── test-utils.jsx
-├── components/   # Navbar, TreeCard, ProtectedRoute, Loading, FileInput, Timeline, Lightbox
+├── components/   # Navbar, TreeCard, ProtectedRoute, Loading, FileInput, Timeline, Lightbox,
+│                 # IconButton, GaleriaFotos, FormularioEnviarFoto
 ├── context/      # AuthContext
 ├── services/     # api.js (interceptor)
 └── pages/        # Home, Login, DetalheArvore, Perfil, CadastroArvore, SobreProjeto

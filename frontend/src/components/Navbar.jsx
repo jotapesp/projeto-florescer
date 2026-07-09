@@ -8,8 +8,8 @@ export default function Navbar() {
   const iniciais = usuario?.email?.slice(0, 2).toUpperCase() ?? "";
 
   return (
-    <header className="sticky top-0 z-10 border-b border-forest-700 bg-forest-800">
-      <nav className="mx-auto flex h-24 max-w-5xl items-center justify-between px-4">
+    <header className="sticky top-0 z-10 bg-forest-50 px-4 pb-3 pt-4">
+      <nav className="mx-auto flex h-24 max-w-5xl items-center justify-between rounded-2xl bg-forest-700 px-6 shadow-lg">
         <div className="flex items-center gap-5">
           <Link to="/">
             <img src={logo} alt="Florescer do Amanhã" className="h-20 w-auto" />

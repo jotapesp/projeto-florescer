@@ -1,6 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import api from "../services/api";
 
-export default function Lightbox({ src, alt, onClose }) {
+export default function Lightbox({ src, alt, legenda, cadastradoPor, onClose }) {
+  const [autor, setAutor] = useState(null);
+
   useEffect(() => {
     function handleKeyDown(event) {
       if (event.key === "Escape") onClose();
@@ -9,6 +12,24 @@ export default function Lightbox({ src, alt, onClose }) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
+
+  useEffect(() => {
+    if (!cadastradoPor) return undefined;
+
+    let cancelado = false;
+    api
+      .get(`/api/${cadastradoPor}/email`)
+      .then((res) => {
+        if (!cancelado) setAutor(res.data.email);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelado = true;
+    };
+  }, [cadastradoPor]);
+
+  const temInfo = Boolean(legenda || autor);
 
   return (
     <div
@@ -39,12 +60,27 @@ export default function Lightbox({ src, alt, onClose }) {
         </svg>
       </button>
 
-      <img
-        src={src}
-        alt={alt}
-        className="max-h-full max-w-full rounded-lg object-contain"
+      <div
+        className="flex max-h-full max-w-full flex-col items-center gap-3"
         onClick={(event) => event.stopPropagation()}
-      />
+      >
+        <img
+          src={src}
+          alt={alt}
+          className="max-h-[80vh] max-w-full rounded-lg object-contain"
+        />
+
+        {temInfo && (
+          <div className="max-w-lg rounded-lg bg-white/10 px-4 py-3 text-center text-white">
+            {legenda && <p className="text-sm">{legenda}</p>}
+            {autor && (
+              <p className="mt-1 text-xs text-forest-200">
+                Publicado por {autor}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

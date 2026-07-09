@@ -334,6 +334,17 @@ async def login(dados: LoginSchema):
             status_code=401, 
             detail=f"Falha na autenticação: E-mail ou senha incorretos."
         )
+    
+@app.get("/api/{usuario_id}/email")
+async def buscar_email_usuario(    
+    usuario_id: str,
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")
+):
+    try:
+        resposta = supabase.auth.admin.get_user_by_id(usuario_id)
+        return {"email": resposta.user.email}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar usuário: {str(e)}")
 
 @app.get("/api/health")
 def health_check():

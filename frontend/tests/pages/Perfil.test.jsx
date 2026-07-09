@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../../src/context/AuthContext";
@@ -32,37 +32,93 @@ function renderPerfil() {
   );
 }
 
+function configurarApiAdmin({ arvores = [], todasFotos = [], minhasFotos = [] } = {}) {
+  api.get.mockImplementation((url) => {
+    if (url === "/api/arvores") return Promise.resolve({ data: { arvores } });
+    if (url === "/api/admin/galeria")
+      return Promise.resolve({ data: { fotos: todasFotos } });
+    if (url === "/api/galeria") return Promise.resolve({ data: { fotos: minhasFotos } });
+    return Promise.reject(new Error(`URL inesperada: ${url}`));
+  });
+}
+
+function configurarApiUsuario({ arvores = [], minhasFotos = [] } = {}) {
+  api.get.mockImplementation((url) => {
+    if (url === "/api/arvores") return Promise.resolve({ data: { arvores } });
+    if (url === "/api/galeria") return Promise.resolve({ data: { fotos: minhasFotos } });
+    return Promise.reject(new Error(`URL inesperada: ${url}`));
+  });
+}
+
 describe("Perfil - visão admin", () => {
-  it("mostra a listagem de árvores e o botão pra abrir o painel de cadastro", async () => {
-    salvarUsuarioLogado(usuarioLogado({ role: "admin", email: "admin@florescer.com" }));
-    api.get.mockResolvedValueOnce({
-      data: { arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }] },
+  it("mostra os 6 botões do menu lateral e a árvore por padrão", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
     });
 
     renderPerfil();
 
     await waitFor(() => expect(screen.getByText("Ely")).toBeInTheDocument());
-    expect(api.get).toHaveBeenCalledWith("/api/arvores");
 
-    const botaoAbrir = screen.getByRole("button", { name: "+ Cadastrar usuário" });
-    await userEvent.click(botaoAbrir);
-
-    expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
-    expect(screen.getByLabelText("Senha")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cadastrar usuário" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enviar foto" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Buscar todas as fotos" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Buscar suas fotos" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cadastrar árvore" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Voltar à página inicial" }),
+    ).toBeInTheDocument();
   });
 
-  it("cadastra um novo usuário pelo painel", async () => {
+  it("os botões de buscar fotos não mostram o '+' (só os de criar/cadastrar mostram)", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
-    api.get.mockResolvedValueOnce({ data: { arvores: [] } });
+    configurarApiAdmin();
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    expect(
+      within(screen.getByRole("button", { name: "Buscar todas as fotos" })).queryByText("+"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("button", { name: "Buscar suas fotos" })).queryByText("+"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("button", { name: "Cadastrar árvore" })).getByText("+"),
+    ).toBeInTheDocument();
+  });
+
+  it("abre o formulário de cadastrar árvore no container central", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin();
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar árvore" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Cadastrar árvore" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Espécie")).toBeInTheDocument();
+  });
+
+  it("abre o painel de cadastro de usuário e cadastra com sucesso", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin();
     api.post.mockResolvedValueOnce({
       data: { mensagem: "Usuário novo@florescer.com cadastrado com sucesso!" },
     });
 
     renderPerfil();
-    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
 
-    await userEvent.click(screen.getByRole("button", { name: "+ Cadastrar usuário" }));
-
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar usuário" }));
     await userEvent.type(screen.getByLabelText("E-mail"), "novo@florescer.com");
     await userEvent.type(screen.getByLabelText("Senha"), "senha123");
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar" }));
@@ -79,44 +135,140 @@ describe("Perfil - visão admin", () => {
     });
   });
 
-  it("fecha o painel ao clicar no X", async () => {
+  it("busca todas as fotos da galeria ao clicar no botão", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
-    api.get.mockResolvedValueOnce({ data: { arvores: [] } });
+    configurarApiAdmin({
+      todasFotos: [{ id: 1, url_foto: "https://x/1.jpg", legenda: "Evento" }],
+    });
 
     renderPerfil();
-    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
 
-    await userEvent.click(screen.getByRole("button", { name: "+ Cadastrar usuário" }));
-    const painel = screen.getByLabelText("E-mail").closest("aside");
-    expect(painel).toHaveAttribute("aria-hidden", "false");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Buscar todas as fotos" }),
+    );
 
-    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
-    expect(painel).toHaveAttribute("aria-hidden", "true");
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/admin/galeria"));
+    expect(screen.getByAltText("Evento")).toBeInTheDocument();
+  });
+
+  it("busca as próprias fotos ao clicar no botão", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      minhasFotos: [{ id: 2, url_foto: "https://x/2.jpg", legenda: "Minha foto" }],
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Buscar suas fotos" }));
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/galeria"));
+    expect(screen.getByAltText("Minha foto")).toBeInTheDocument();
+  });
+
+  it("volta pra árvore inicial ao clicar em Voltar à página inicial", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
+      minhasFotos: [{ id: 2, url_foto: "https://x/2.jpg", legenda: "Minha foto" }],
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(screen.getByText("Ely")).toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole("button", { name: "Buscar suas fotos" }));
+    await waitFor(() => expect(screen.getByAltText("Minha foto")).toBeInTheDocument());
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Voltar à página inicial" }),
+    );
+
+    expect(screen.getByText("Ely")).toBeInTheDocument();
+    expect(screen.queryByAltText("Minha foto")).not.toBeInTheDocument();
+  });
+
+  it("abre o painel de enviar foto", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin();
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Enviar foto" }));
+
+    expect(screen.getByText("Escolher foto")).toBeInTheDocument();
   });
 });
 
 describe("Perfil - visão usuário comum", () => {
-  it("mostra apenas as árvores cadastradas pelo próprio usuário", async () => {
+  it("mostra só 4 botões (sem cadastrar usuário nem buscar todas as fotos)", async () => {
     salvarUsuarioLogado(usuarioLogado({ id: "user-77", role: "user" }));
-    api.get.mockResolvedValueOnce({
-      data: { arvores: [{ id: 2, nome_crianca: "Cesinha", especie: "Ypê Roxo", escola: "EE Y" }] },
+    configurarApiUsuario({
+      arvores: [{ id: 2, nome_crianca: "Cesinha", especie: "Ypê Roxo", escola: "EE Y" }],
     });
 
     renderPerfil();
 
-    expect(screen.getByText("Árvores que você cadastrou")).toBeInTheDocument();
-    expect(screen.queryByText("Cadastrar novo usuário")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("Cesinha")).toBeInTheDocument());
+
+    expect(screen.getByRole("button", { name: "Enviar foto" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Buscar suas fotos" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cadastrar árvore" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Voltar à página inicial" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Cadastrar usuário" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Buscar todas as fotos" }),
+    ).not.toBeInTheDocument();
+
     expect(api.get).toHaveBeenCalledWith("/api/arvores", {
       params: { cadastrado_por: "user-77" },
     });
+  });
+
+  it("abre o formulário de cadastrar árvore no container central", async () => {
+    salvarUsuarioLogado(usuarioLogado({ id: "user-77", role: "user" }));
+    configurarApiUsuario();
+
+    renderPerfil();
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith("/api/arvores", expect.anything()),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar árvore" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Cadastrar árvore" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Espécie")).toBeInTheDocument();
+  });
+
+  it("busca as próprias fotos ao clicar no botão", async () => {
+    salvarUsuarioLogado(usuarioLogado({ id: "user-77", role: "user" }));
+    configurarApiUsuario({
+      minhasFotos: [{ id: 3, url_foto: "https://x/3.jpg", legenda: "Foto do user" }],
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores", expect.anything()));
+
+    await userEvent.click(screen.getByRole("button", { name: "Buscar suas fotos" }));
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/galeria"));
+    expect(screen.getByAltText("Foto do user")).toBeInTheDocument();
   });
 });
 
 describe("Perfil - logout", () => {
   it("sai e redireciona para /login", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "user" }));
-    api.get.mockResolvedValueOnce({ data: { arvores: [] } });
+    configurarApiUsuario();
 
     renderPerfil();
     await waitFor(() => expect(api.get).toHaveBeenCalled());
