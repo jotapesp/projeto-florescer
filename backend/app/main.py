@@ -200,6 +200,104 @@ async def cadastrar_usuario(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao criar usuário: {str(e)}")
     
+
+@app.get("/api/admin/galeria")
+async def listar_fotos(
+        x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição"),
+        cadastrado_por: str = None
+):
+     
+    supabase_admin = supabase
+    try:
+        checa_perfil = supabase_admin.table("perfis").select("role").eq("id", x_usuario_id).execute()
+
+        if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Acesso restrito a administradores."
+            )
+        
+        query = supabase.table("galeria_fotos").select("*")
+        if cadastrado_por:
+            query = query.eq("cadastrado_por", cadastrado_por)
+        banco_response = query.order("created_at", desc=True).execute()
+
+        return {
+            "status": "sucesso",
+            "quantidade": len(banco_response.data),
+            "fotos": banco_response.data
+        }
+    
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar imagens: {str(e)}")
+    
+@app.post("/api/galeria")
+async def subir_foto(
+    legenda: str = Form(None),
+    foto: UploadFile = File(...),
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")
+):
+     
+    try:
+        foto_original_bytes = await foto.read()
+        tamanho_original = len(foto_original_bytes) / 1024
+
+        # aplicar compressao
+        foto_comprimida_bytes = compress_image(foto_original_bytes)
+        tamanho_final = len(foto_comprimida_bytes) / 1024
+        extensao = "jpg"
+        nome_arquivo = f"{uuid.uuid4()}.{extensao}"
+
+        storage_response = supabase.storage.from_("fotos-publicas").upload(
+            path=nome_arquivo,
+            file=foto_comprimida_bytes,
+            file_options={"content-type": "image/jpeg"}
+        )
+
+        url_foto = supabase.storage.from_("fotos-publicas").get_public_url(nome_arquivo)
+        dados_insercao = {
+            "url_foto": url_foto,
+            "legenda": legenda,
+            "cadastrado_por": x_usuario_id
+        }
+
+        banco_response = supabase.table("galeria_fotos").insert(dados_insercao).execute()
+
+        return {
+            "mensagem": "Foto adicionada",
+            "dados": banco_response.data[0],
+            "performance_imagem": {
+                "nome_arquivo": foto.filename,
+                "tamanho_original_kb": round(tamanho_original, 2),
+                "tamanho_comprimido_kb": round(tamanho_final, 2),
+                "reducao_percentual": f"{round((1 - (tamanho_final/tamanho_original))*100, 2)}%"
+            }
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
+    
+@app.get("/api/galeria")
+async def listar_fotos_por_usuario(
+        x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição"),
+):
+     
+    try: 
+        query = supabase.table("galeria_fotos").select("*").eq("cadastrado_por", x_usuario_id)
+        banco_response = query.order("created_at", desc=True).execute()
+
+        return {
+            "status": "sucesso",
+            "quantidade": len(banco_response.data),
+            "fotos": banco_response.data
+        }
+    
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar imagens: {str(e)}")
+    
 @app.post("/api/auth/login")
 async def login(dados: LoginSchema):
     try:
