@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
+import FileInput from "../components/FileInput";
 
 export default function CadastroArvore() {
   const [especie, setEspecie] = useState("");
@@ -95,16 +96,13 @@ export default function CadastroArvore() {
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
-          Foto do dia do plantio
-          <input
-            type="file"
-            accept="image/*"
-            required
-            onChange={(e) => setFoto(e.target.files?.[0] ?? null)}
-            className="text-sm"
-          />
-        </label>
+        <FileInput
+          id="foto-plantio"
+          label="Foto do dia do plantio"
+          value={foto}
+          onChange={setFoto}
+          required
+        />
 
         {erro && <p className="text-sm text-red-600">{erro}</p>}
 

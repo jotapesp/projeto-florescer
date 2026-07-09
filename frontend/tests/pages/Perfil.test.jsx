@@ -33,7 +33,7 @@ function renderPerfil() {
 }
 
 describe("Perfil - visão admin", () => {
-  it("mostra o formulário de cadastro de usuário e todas as árvores", async () => {
+  it("mostra a listagem de árvores e o botão pra abrir o painel de cadastro", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "admin", email: "admin@florescer.com" }));
     api.get.mockResolvedValueOnce({
       data: { arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }] },
@@ -41,12 +41,17 @@ describe("Perfil - visão admin", () => {
 
     renderPerfil();
 
-    expect(screen.getByText("Cadastrar novo usuário")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("Ely")).toBeInTheDocument());
     expect(api.get).toHaveBeenCalledWith("/api/arvores");
+
+    const botaoAbrir = screen.getByRole("button", { name: "+ Cadastrar usuário" });
+    await userEvent.click(botaoAbrir);
+
+    expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
+    expect(screen.getByLabelText("Senha")).toBeInTheDocument();
   });
 
-  it("cadastra um novo usuário", async () => {
+  it("cadastra um novo usuário pelo painel", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
     api.get.mockResolvedValueOnce({ data: { arvores: [] } });
     api.post.mockResolvedValueOnce({
@@ -55,6 +60,8 @@ describe("Perfil - visão admin", () => {
 
     renderPerfil();
     await waitFor(() => expect(api.get).toHaveBeenCalled());
+
+    await userEvent.click(screen.getByRole("button", { name: "+ Cadastrar usuário" }));
 
     await userEvent.type(screen.getByLabelText("E-mail"), "novo@florescer.com");
     await userEvent.type(screen.getByLabelText("Senha"), "senha123");
@@ -70,6 +77,21 @@ describe("Perfil - visão admin", () => {
       password: "senha123",
       role: "user",
     });
+  });
+
+  it("fecha o painel ao clicar no X", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    api.get.mockResolvedValueOnce({ data: { arvores: [] } });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+
+    await userEvent.click(screen.getByRole("button", { name: "+ Cadastrar usuário" }));
+    const painel = screen.getByLabelText("E-mail").closest("aside");
+    expect(painel).toHaveAttribute("aria-hidden", "false");
+
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(painel).toHaveAttribute("aria-hidden", "true");
   });
 });
 

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import logo from "../assets/logo.svg";
 
 export default function Navbar() {
   const { usuario, isAutenticado } = useAuth();
@@ -8,17 +9,10 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-10 border-b border-forest-700 bg-forest-800">
-      <nav className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <Link to="/" className="flex items-center gap-2 text-forest-50">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="h-7 w-7 text-forest-300"
-          >
-            <path d="M12 21c-4.5-.7-7.5-4.3-6.8-9.5C9 11.2 12 13 13.5 16 14.2 11.7 17.5 8.7 22 8c.7 6-3 10.6-9 11.4V21z" />
-          </svg>
-          <span className="font-semibold tracking-tight">
+      <nav className="mx-auto flex h-24 max-w-5xl items-center justify-between px-4">
+        <Link to="/" className="flex items-center gap-5 text-forest-50">
+          <img src={logo} alt="" className="h-20 w-auto" />
+          <span className="font-serif font-semibold tracking-tight">
             Florescer do Amanhã
           </span>
         </Link>

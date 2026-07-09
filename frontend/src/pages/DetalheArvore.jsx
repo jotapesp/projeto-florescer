@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import Loading from "../components/Loading";
+import FileInput from "../components/FileInput";
 
 export default function DetalheArvore() {
   const { id } = useParams();
@@ -135,15 +136,12 @@ export default function DetalheArvore() {
                   onSubmit={handleUpload}
                   className="flex flex-col gap-3 rounded-xl border border-forest-200 bg-forest-50 p-4"
                 >
-                  <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
-                    Foto
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => setFoto(e.target.files?.[0] ?? null)}
-                      className="text-sm"
-                    />
-                  </label>
+                  <FileInput
+                    id="foto-historico"
+                    label="Foto"
+                    value={foto}
+                    onChange={setFoto}
+                  />
 
                   <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
                     Comentário (opcional)

@@ -16,7 +16,8 @@
   --color-bark-400: #a98467;
   --color-bark-600: #7f5539;
 
-  --font-sans: "Segoe UI", system-ui, Roboto, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
 }
 
 html,
@@ -29,4 +30,11 @@ body {
   margin: 0;
   background-color: var(--color-forest-50);
   color: var(--color-forest-900);
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
 }
