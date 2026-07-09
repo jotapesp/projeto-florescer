@@ -102,6 +102,11 @@ pytest
 npm test
 ```
 
+## Fluxo de branches
+
+- **`main`** — branch estável. Só recebe merge quando há uma versão testável/pronta pra ir ao ar, não a cada mudança.
+- **`homolog`** — branch de homologação, onde o trabalho é integrado e testado. O desenvolvimento do dia a dia acontece aqui (direto ou via branches de feature que voltam pra ela); só quando `homolog` atinge uma versão testável ela é mesclada em `main` de uma vez.
+
 ## Documentação
 
 Documentação técnica completa em [`docs/`](docs/):

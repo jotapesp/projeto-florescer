@@ -37,6 +37,10 @@ Editar código-fonte (`backend/app/**`, `frontend/src/**`) não exige rebuild ne
 docker build --target production --build-arg VITE_API_URL=<url-da-api> -t florescer-frontend ./frontend
 ```
 
+## Fluxo de branches
+
+O desenvolvimento acontece na branch **`homolog`** (branch de homologação/integração) — `main` só recebe merge quando `homolog` chega numa versão testável/pronta, não a cada mudança individual. Isso vale também para deploy: enquanto não há CI/CD configurado (ver seção do Render abaixo), qualquer deploy manual deve partir de `main` já com a versão consolidada, não de `homolog` diretamente.
+
 ## Deploy no Render (pendente — não executado, sem acesso à conta)
 
 O plano original (`extras/planos/`, não versionado) previa dois Web Services separados no Render, cada um usando seu próprio Dockerfile:
