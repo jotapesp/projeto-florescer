@@ -10,7 +10,7 @@ Cada planta registrada representa muito mais do que uma vida em desenvolvimento:
 
 Esse registro fortalece o vínculo entre a criança, sua família, a escola e a comunidade, transformando o crescimento de cada planta em uma experiência educativa, afetiva e ambiental. O Florescer do Amanhã é um movimento que une educação, família, comunidade e sustentabilidade para formar cidadãos conscientes, promovendo o cuidado com a vida, o fortalecimento dos vínculos sociais e a construção de um futuro mais humano, solidário e ambientalmente responsável.
 
-O texto institucional completo está em [`extras/sobre-projeto/projeto_institucional.md`](extras/sobre-projeto/projeto_institucional.md) e também é exibido na página **Sobre o projeto** da aplicação.
+O texto institucional completo está em [`docs/sobre-o-projeto.md`](docs/sobre-o-projeto.md) e também é exibido na página **Sobre o projeto** da aplicação.
 
 ## Funcionalidades
 
