@@ -1,7 +1,8 @@
 import uuid
-from fastapi import FastAPI, File, UploadFile, Form, HTTPException
+from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Header
 from app.utils.image_helper import compress_image
 from app.database import supabase
+from app.schemas.users import NovoUsuarioSchema, LoginSchema
 
 app = FastAPI(
     title="Florescer do Amanhã API",
@@ -94,6 +95,85 @@ async def buscar_arvore(arvore_id: int):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao buscar árvore: {str(e)}")
 
+
+@app.post("/api/admin/usuarios")
+async def cadastrar_usuario(
+    dados: NovoUsuarioSchema, 
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")
+):
+
+    supabase_admin = supabase
+    try:
+        checa_perfil = supabase_admin.table("perfis").select("role").eq("id", x_usuario_id).execute()
+
+        if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Apenas administradores podem cadastrar novos usuários."
+
+            )
+        
+        resposta_auth = supabase_admin.auth.admin.create_user({
+            "email": dados.email,
+            "password": dados.password,
+            "email_confirm": True
+        })
+
+        if dados.role == "admin":
+            supabase_admin.table("perfis").update({"role": "admin"}).eq("id", resposta_auth.user.id).execute()
+        
+        return {
+            "mensagem": f"Usuário {dados.email} cadastrado com sucesso!",
+            "id": resposta_auth.user.id
+        }
+    
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao criar usuário: {str(e)}")
+    
+@app.post("/api/auth/login")
+async def login(dados: LoginSchema):
+    try:
+        resposta_auth = supabase.auth.sign_in_with_password({
+            "email": dados.email,
+            "password": dados.password
+        })
+        
+        user_id = resposta_auth.user.id
+        perfil = supabase.table("perfis").select("role").eq("id", user_id).execute()
+
+        perfil = supabase.table("perfis").select("role").eq("id", user_id).execute()
+
+        print("==== DEBUG CASO FLORESCER ====")
+        print(f"User ID logado: {user_id}")
+        print(f"Retorno do .data: {perfil.data}")
+        print("==============================")
+        
+        role = "user" # Valor padrão de segurança
+        if perfil.data:
+            role = perfil.data[0]["role"]
+
+        return {
+            "status": "sucesso",
+            "mensagem": "Login efetuado com sucesso!",
+            "dados_usuario": {
+                "id": user_id,
+                "email": resposta_auth.user.email,
+                "role": role
+            },
+            "session": {
+                "access_token": resposta_auth.session.access_token,
+                "refresh_token": resposta_auth.session.refresh_token,
+                "expires_in": resposta_auth.session.expires_in
+            }
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=401, 
+            detail=f"Falha na autenticação: E-mail ou senha incorretos."
+        )
 
 @app.get("/api/health")
 def health_check():
