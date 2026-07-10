@@ -1,6 +1,6 @@
 # Testes
 
-**206 testes automatizados** no total — 95 no backend (pytest), 111 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
+**207 testes automatizados** no total — 95 no backend (pytest), 112 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
 
 ## Backend — `backend/tests/` (pytest)
 

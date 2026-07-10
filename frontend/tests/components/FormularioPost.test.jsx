@@ -9,15 +9,16 @@ vi.mock("../../src/services/api", () => ({
 }));
 
 describe("FormularioPost - modo editar", () => {
-  it("prefila o texto e não mostra a seção de imagens", () => {
+  it("prefila o título e o texto e não mostra a seção de imagens", () => {
     render(
       <FormularioPost
         modo="editar"
-        postInicial={{ id: 7, texto: "Texto original" }}
+        postInicial={{ id: 7, titulo: "Título original", texto: "Texto original" }}
         onSucesso={vi.fn()}
       />,
     );
 
+    expect(screen.getByLabelText("Título")).toHaveValue("Título original");
     expect(screen.getByLabelText("Texto")).toHaveValue("Texto original");
     expect(screen.queryByText("Imagens (até 2)")).not.toBeInTheDocument();
   });
@@ -29,17 +30,20 @@ describe("FormularioPost - modo editar", () => {
     render(
       <FormularioPost
         modo="editar"
-        postInicial={{ id: 7, texto: "Texto original" }}
+        postInicial={{ id: 7, titulo: "Título original", texto: "Texto original" }}
         onSucesso={onSucesso}
       />,
     );
 
+    await userEvent.clear(screen.getByLabelText("Título"));
+    await userEvent.type(screen.getByLabelText("Título"), "Título editado");
     await userEvent.clear(screen.getByLabelText("Texto"));
     await userEvent.type(screen.getByLabelText("Texto"), "Texto editado");
     await userEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
 
     await waitFor(() => expect(onSucesso).toHaveBeenCalledOnce());
     expect(api.post).toHaveBeenCalledWith("/api/posts/7/editar", {
+      titulo: "Título editado",
       texto: "Texto editado",
     });
   });
@@ -52,11 +56,13 @@ describe("FormularioPost - modo criar", () => {
 
     render(<FormularioPost modo="criar" onSucesso={onSucesso} />);
 
+    await userEvent.type(screen.getByLabelText("Título"), "Novidade");
     await userEvent.type(screen.getByLabelText("Texto"), "Novidade do projeto");
     await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
 
     await waitFor(() => expect(onSucesso).toHaveBeenCalledOnce());
     expect(api.post).toHaveBeenCalledWith("/api/posts", {
+      titulo: "Novidade",
       texto: "Novidade do projeto",
       imagens: [],
     });
@@ -80,11 +86,13 @@ describe("FormularioPost - modo criar", () => {
       expect(screen.getByAltText("Imagem selecionada")).toBeInTheDocument(),
     );
 
+    await userEvent.type(screen.getByLabelText("Título"), "Com foto");
     await userEvent.type(screen.getByLabelText("Texto"), "Com foto nova");
     await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/api/posts", {
+        titulo: "Com foto",
         texto: "Com foto nova",
         imagens: ["https://x/nova.jpg"],
       }),
@@ -108,10 +116,12 @@ describe("FormularioPost - modo criar", () => {
       expect(screen.getByAltText("Imagem selecionada")).toBeInTheDocument(),
     );
 
+    await userEvent.type(screen.getByLabelText("Título"), "Com foto da galeria");
     await userEvent.type(screen.getByLabelText("Texto"), "Com foto da galeria");
     await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
 
     expect(api.post).toHaveBeenCalledWith("/api/posts", {
+      titulo: "Com foto da galeria",
       texto: "Com foto da galeria",
       imagens: ["https://x/existente.jpg"],
     });
@@ -181,6 +191,7 @@ describe("FormularioPost - modo criar", () => {
     });
 
     render(<FormularioPost modo="criar" onSucesso={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText("Título"), "Vai falhar");
     await userEvent.type(screen.getByLabelText("Texto"), "Vai falhar");
     await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
 

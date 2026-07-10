@@ -5,6 +5,7 @@ import GaleriaFotos from "./GaleriaFotos";
 import Loading from "./Loading";
 
 export default function FormularioPost({ modo, postInicial, onSucesso, onCancelar }) {
+  const [titulo, setTitulo] = useState(postInicial?.titulo ?? "");
   const [texto, setTexto] = useState(postInicial?.texto ?? "");
   const [imagens, setImagens] = useState([]);
   const [arquivoNovo, setArquivoNovo] = useState(null);
@@ -67,9 +68,9 @@ export default function FormularioPost({ modo, postInicial, onSucesso, onCancela
 
     try {
       if (modo === "editar") {
-        await api.post(`/api/posts/${postInicial.id}/editar`, { texto });
+        await api.post(`/api/posts/${postInicial.id}/editar`, { titulo, texto });
       } else {
-        await api.post("/api/posts", { texto, imagens });
+        await api.post("/api/posts", { titulo, texto, imagens });
       }
       onSucesso?.();
     } catch (err) {
@@ -83,6 +84,18 @@ export default function FormularioPost({ modo, postInicial, onSucesso, onCancela
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
+        Título
+        <input
+          type="text"
+          value={titulo}
+          onChange={(e) => setTitulo(e.target.value)}
+          required
+          className="rounded-lg border border-forest-200 px-3 py-2 outline-none focus:border-forest-500 focus:ring-2 focus:ring-forest-200"
+          placeholder="Título do post"
+        />
+      </label>
+
       <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
         Texto
         <textarea

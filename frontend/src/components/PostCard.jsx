@@ -79,7 +79,12 @@ export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
   return (
     <article className="rounded-xl border border-forest-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <p className="whitespace-pre-line text-forest-900">{post.texto}</p>
+        <div>
+          <h3 className="text-lg font-semibold text-forest-900">
+            {post.titulo || "Sem título"}
+          </h3>
+          <p className="mt-1 whitespace-pre-line text-forest-800">{post.texto}</p>
+        </div>
 
         {isAdmin && (
           <div className="flex shrink-0 gap-2">

@@ -11,6 +11,7 @@ vi.mock("../../src/services/api", () => ({
 const post = {
   id: 5,
   autor: "user-1",
+  titulo: "Mutirão de plantio",
   texto: "Mutirão de plantio na escola",
   created_at: "2026-07-01T12:00:00",
 };
@@ -28,16 +29,29 @@ function configurarApi({ imagens = [], email = "autor@florescer.com" } = {}) {
 }
 
 describe("PostCard", () => {
-  it("mostra o texto do post e busca as imagens dele", async () => {
+  it("mostra o título e o texto do post e busca as imagens dele", async () => {
     configurarApi({ imagens: [{ id: 1, img_url: "https://x/1.jpg" }] });
 
     render(<PostCard post={post} isAdmin={false} />);
 
+    expect(
+      screen.getByRole("heading", { name: "Mutirão de plantio" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Mutirão de plantio na escola")).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith("/api/posts/5/imagens");
     await waitFor(() =>
       expect(screen.getByAltText("Imagem do post")).toBeInTheDocument(),
     );
+  });
+
+  it("mostra 'Sem título' quando o post não tem título", async () => {
+    configurarApi({ imagens: [] });
+
+    render(<PostCard post={{ ...post, titulo: null }} isAdmin={false} />);
+
+    expect(
+      screen.getByRole("heading", { name: "Sem título" }),
+    ).toBeInTheDocument();
   });
 
   it("não mostra nenhuma imagem quando o post não tem", async () => {
