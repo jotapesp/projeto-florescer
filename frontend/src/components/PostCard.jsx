@@ -43,6 +43,7 @@ function IconeApagar() {
 export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
   const [imagens, setImagens] = useState([]);
   const [imagemAmpliada, setImagemAmpliada] = useState(null);
+  const [autorEmail, setAutorEmail] = useState(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -56,6 +57,20 @@ export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
       cancelado = true;
     };
   }, [post.id]);
+
+  useEffect(() => {
+    if (!post.autor) return undefined;
+    let cancelado = false;
+    api
+      .get(`/api/${post.autor}/email`)
+      .then((res) => {
+        if (!cancelado) setAutorEmail(res.data.email);
+      })
+      .catch(() => {});
+    return () => {
+      cancelado = true;
+    };
+  }, [post.autor]);
 
   const dataFormatada = post.created_at
     ? new Date(post.created_at).toLocaleDateString("pt-BR")
@@ -88,10 +103,6 @@ export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
         )}
       </div>
 
-      {dataFormatada && (
-        <p className="mt-2 text-xs text-forest-500">{dataFormatada}</p>
-      )}
-
       {imagens.length > 0 && (
         <div
           className={`mt-4 grid gap-2 ${imagens.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}
@@ -111,6 +122,10 @@ export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
           ))}
         </div>
       )}
+
+      <p className="mt-4 text-right text-xs text-forest-500">
+        por: {autorEmail ?? "..."} data: {dataFormatada}
+      </p>
 
       {imagemAmpliada && (
         <Lightbox

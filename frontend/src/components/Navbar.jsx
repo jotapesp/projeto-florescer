@@ -2,6 +2,36 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import logo from "../assets/logo.svg";
 
+function IconeArvore() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="h-5 w-5"
+    >
+      <path d="M11,21v-4.3c-0.5,0.2-1,0.3-1.5,0.3C7,17,5,15,5,12.5c0-1.3,0.5-2.4,1.4-3.2C6.1,8.7,6,8.1,6,7.5C6,5,8,3,10.5,3 c1.6,0,2.9,0.8,3.8,2c0.1,0,0.2,0,0.2,0c3,0,5.5,2.5,5.5,5.5S17.5,16,14.5,16c-0.5,0-1-0.1-1.5-0.2V21H11z" />
+    </svg>
+  );
+}
+
+function IconeInfo() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path strokeLinecap="round" d="M12 11v5" />
+      <circle cx="12" cy="8" r="0.75" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export default function Navbar() {
   const { usuario, isAutenticado } = useAuth();
 
@@ -23,16 +53,47 @@ export default function Navbar() {
               Florescer do Amanhã
             </Link>
 
-            <div className="flex gap-4 text-sm font-light text-forest-200">
-              <Link to="/arvores" className="hover:text-white">
-                Árvores
+            <div className="flex items-center gap-3 text-sm font-light text-forest-200 sm:gap-4">
+              <Link
+                to="/arvores"
+                title="Árvores"
+                className="flex items-center gap-1 hover:text-white"
+              >
+                <span
+                  title="Árvores"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-forest-200/40 sm:hidden"
+                >
+                  <IconeArvore />
+                </span>
+                <span className="hidden sm:inline">Árvores</span>
               </Link>
-              <Link to="/sobre-projeto" className="hover:text-white">
-                Sobre o projeto
+              <Link
+                to="/sobre-projeto"
+                title="Sobre o projeto"
+                className="flex items-center gap-1 hover:text-white"
+              >
+                <span
+                  title="Sobre o projeto"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-forest-200/40 sm:hidden"
+                >
+                  <IconeInfo />
+                </span>
+                <span className="hidden sm:inline">Sobre o projeto</span>
               </Link>
               {isAutenticado && (
-                <Link to="/cadastrar-arvore" className="hover:text-white">
-                  Cadastrar árvore
+                <Link
+                  to="/cadastrar-arvore"
+                  title="Cadastrar árvore"
+                  className="flex items-center gap-1 hover:text-white"
+                >
+                  <span
+                    title="Cadastrar árvore"
+                    className="flex h-8 items-center gap-0.5 rounded-full border border-forest-200/40 px-2 sm:hidden"
+                  >
+                    <span className="text-base leading-none">+</span>
+                    <IconeArvore />
+                  </span>
+                  <span className="hidden sm:inline">Cadastrar árvore</span>
                 </Link>
               )}
             </div>

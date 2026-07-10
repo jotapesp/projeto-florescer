@@ -5,10 +5,11 @@ export default function FileInput({
   onChange,
   required = false,
   accept = "image/*",
+  mostrarRotulo = true,
 }) {
   return (
     <div className="flex flex-col gap-1 text-sm font-medium text-forest-800">
-      <span>{label}</span>
+      {mostrarRotulo && <span>{label}</span>}
 
       <label
         htmlFor={id}

@@ -10,15 +10,26 @@ vi.mock("../../src/services/api", () => ({
 
 const post = {
   id: 5,
+  autor: "user-1",
   texto: "Mutirão de plantio na escola",
   created_at: "2026-07-01T12:00:00",
 };
 
+function configurarApi({ imagens = [], email = "autor@florescer.com" } = {}) {
+  api.get.mockImplementation((url) => {
+    if (url === "/api/posts/5/imagens") {
+      return Promise.resolve({ data: { imagens } });
+    }
+    if (url === "/api/user-1/email") {
+      return Promise.resolve({ data: { email } });
+    }
+    return Promise.reject(new Error(`URL inesperada: ${url}`));
+  });
+}
+
 describe("PostCard", () => {
   it("mostra o texto do post e busca as imagens dele", async () => {
-    api.get.mockResolvedValueOnce({
-      data: { imagens: [{ id: 1, img_url: "https://x/1.jpg" }] },
-    });
+    configurarApi({ imagens: [{ id: 1, img_url: "https://x/1.jpg" }] });
 
     render(<PostCard post={post} isAdmin={false} />);
 
@@ -30,7 +41,7 @@ describe("PostCard", () => {
   });
 
   it("não mostra nenhuma imagem quando o post não tem", async () => {
-    api.get.mockResolvedValueOnce({ data: { imagens: [] } });
+    configurarApi({ imagens: [] });
 
     render(<PostCard post={post} isAdmin={false} />);
 
@@ -38,8 +49,21 @@ describe("PostCard", () => {
     expect(screen.queryByAltText("Imagem do post")).not.toBeInTheDocument();
   });
 
+  it("mostra 'por: <e-mail> data: <data>' alinhado à direita no final do card", async () => {
+    configurarApi({ email: "milton@florescer.com" });
+
+    render(<PostCard post={post} isAdmin={false} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("por: milton@florescer.com data: 01/07/2026"),
+      ).toBeInTheDocument(),
+    );
+    expect(api.get).toHaveBeenCalledWith("/api/user-1/email");
+  });
+
   it("não mostra botões de editar/apagar pra quem não é admin", async () => {
-    api.get.mockResolvedValueOnce({ data: { imagens: [] } });
+    configurarApi();
 
     render(<PostCard post={post} isAdmin={false} />);
 
@@ -52,7 +76,7 @@ describe("PostCard", () => {
   });
 
   it("mostra botões de editar/apagar pra admin e chama os callbacks", async () => {
-    api.get.mockResolvedValueOnce({ data: { imagens: [] } });
+    configurarApi();
     const onEditar = vi.fn();
     const onApagar = vi.fn();
 
@@ -73,9 +97,7 @@ describe("PostCard", () => {
   });
 
   it("abre o lightbox ao clicar numa imagem", async () => {
-    api.get.mockResolvedValueOnce({
-      data: { imagens: [{ id: 1, img_url: "https://x/1.jpg" }] },
-    });
+    configurarApi({ imagens: [{ id: 1, img_url: "https://x/1.jpg" }] });
 
     render(<PostCard post={post} isAdmin={false} />);
     await waitFor(() =>

@@ -80,13 +80,10 @@ function IconeArvore() {
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
+      fill="currentColor"
       className="h-5 w-5"
     >
-      <circle cx="12" cy="9" r="6" />
-      <path strokeLinecap="round" d="M12 15v6" />
+      <path d="M11,21v-4.3c-0.5,0.2-1,0.3-1.5,0.3C7,17,5,15,5,12.5c0-1.3,0.5-2.4,1.4-3.2C6.1,8.7,6,8.1,6,7.5C6,5,8,3,10.5,3 c1.6,0,2.9,0.8,3.8,2c0.1,0,0.2,0,0.2,0c3,0,5.5,2.5,5.5,5.5S17.5,16,14.5,16c-0.5,0-1-0.1-1.5-0.2V21H11z" />
     </svg>
   );
 }
@@ -503,7 +500,7 @@ export default function Perfil() {
       <div className="mb-8 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-forest-900">Meu perfil</h1>
-          <p className="text-forest-600">{usuario?.email}</p>
+          <p className="text-sm text-forest-600 sm:text-base">{usuario?.email}</p>
         </div>
         <button
           onClick={logout}

@@ -21,7 +21,7 @@ export default function TodasArvores() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
       <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold text-forest-800">
+        <h1 className="text-2xl font-bold text-forest-800 sm:text-3xl">
           Árvores do Projeto Florescer
         </h1>
         <p className="mt-2 text-forest-600">

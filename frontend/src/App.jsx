@@ -11,9 +11,9 @@ import SobreProjeto from "./pages/SobreProjeto";
 
 function App() {
   return (
-    <div className="flex min-h-screen flex-col bg-forest-50">
+    <div className="flex min-h-dvh flex-col bg-forest-50">
       <Navbar />
-      <main className="flex-1">
+      <main className="flex-1 pb-16 sm:pb-0">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/arvores" element={<TodasArvores />} />

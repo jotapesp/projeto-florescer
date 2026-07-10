@@ -37,6 +37,21 @@ describe("FileInput", () => {
     expect(onChange).toHaveBeenCalledWith(arquivo);
   });
 
+  it("esconde o texto do rótulo quando mostrarRotulo é false, mas mantém o botão", () => {
+    render(
+      <FileInput
+        id="foto-teste"
+        label="Enviar nova foto"
+        value={null}
+        onChange={vi.fn()}
+        mostrarRotulo={false}
+      />,
+    );
+
+    expect(screen.queryByText("Enviar nova foto")).not.toBeInTheDocument();
+    expect(screen.getByText("Escolher foto")).toBeInTheDocument();
+  });
+
   it("o input real fica associado ao label estilizado (mesmo id/htmlFor)", () => {
     render(<FileInput id="foto-teste" label="Foto" value={null} onChange={vi.fn()} />);
 

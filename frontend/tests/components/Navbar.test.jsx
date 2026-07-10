@@ -8,9 +8,12 @@ describe("Navbar", () => {
     renderComProvedores(<Navbar />);
 
     expect(screen.getByTitle("Entrar")).toHaveAttribute("href", "/login");
-    expect(screen.queryByText("Cadastrar árvore")).not.toBeInTheDocument();
-    expect(screen.getByText("Árvores")).toHaveAttribute("href", "/arvores");
-    expect(screen.getByText("Sobre o projeto")).toHaveAttribute(
+    expect(screen.queryByTitle("Cadastrar árvore")).not.toBeInTheDocument();
+    expect(screen.getAllByTitle("Árvores")[0]).toHaveAttribute(
+      "href",
+      "/arvores",
+    );
+    expect(screen.getAllByTitle("Sobre o projeto")[0]).toHaveAttribute(
       "href",
       "/sobre-projeto",
     );
@@ -23,14 +26,34 @@ describe("Navbar", () => {
 
     expect(screen.getByTitle("Meu perfil")).toHaveAttribute("href", "/perfil");
     expect(screen.getByText("AN")).toBeInTheDocument();
-    expect(screen.getByText("Cadastrar árvore")).toHaveAttribute(
+    expect(screen.getAllByTitle("Cadastrar árvore")[0]).toHaveAttribute(
       "href",
       "/cadastrar-arvore",
     );
-    expect(screen.getByText("Árvores")).toHaveAttribute("href", "/arvores");
-    expect(screen.getByText("Sobre o projeto")).toHaveAttribute(
+    expect(screen.getAllByTitle("Árvores")[0]).toHaveAttribute(
+      "href",
+      "/arvores",
+    );
+    expect(screen.getAllByTitle("Sobre o projeto")[0]).toHaveAttribute(
       "href",
       "/sobre-projeto",
     );
+  });
+
+  it("cada link do menu tem um ícone equivalente pra versão mobile, com tooltip no ícone", () => {
+    salvarUsuarioLogado(usuarioLogado({ email: "ana@florescer.com" }));
+
+    renderComProvedores(<Navbar />);
+
+    // getAllByTitle[1] é o <span> que envolve o ícone (o [0] é o <a> pai,
+    // que também tem o mesmo title) — confirma que o tooltip aparece
+    // exatamente sobre o ícone, não só no link inteiro.
+    expect(screen.getAllByTitle("Árvores")[1].querySelector("svg")).toBeInTheDocument();
+    expect(
+      screen.getAllByTitle("Sobre o projeto")[1].querySelector("svg"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByTitle("Cadastrar árvore")[1].querySelector("svg"),
+    ).toBeInTheDocument();
   });
 });

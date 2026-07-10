@@ -130,6 +130,7 @@ export default function FormularioPost({ modo, postInicial, onSucesso, onCancela
                 label="Enviar nova foto"
                 value={arquivoNovo}
                 onChange={handleNovoArquivo}
+                mostrarRotulo={false}
               />
               <button
                 type="button"
