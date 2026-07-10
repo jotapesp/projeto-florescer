@@ -19,6 +19,7 @@ const arvore = {
   comunidade: "Comunidade da Aly",
   url_foto_inicial: "https://exemplo.com/foto.jpg",
   data_plantio: "2026-07-07T12:00:00",
+  created_at: "2026-06-01T12:00:00",
 };
 
 function configurarRespostasIniciais(historico = [], arvoreCustom = arvore) {
@@ -62,60 +63,59 @@ describe("DetalheArvore", () => {
     expect(
       screen.getByText(/Escola Estadual Milton Pinheiro/),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Dia do plantio")).toHaveLength(2);
+    expect(screen.getAllByText("Árvore cadastrada")).toHaveLength(2);
     expect(screen.getAllByText("40cm")).toHaveLength(2);
   });
 
-  it("mostra apenas o marco do dia do plantio quando ainda não há histórico", async () => {
+  it("mostra apenas o marco inicial quando ainda não há histórico", async () => {
     configurarRespostasIniciais([]);
 
     renderDetalhe();
 
     await waitFor(() =>
-      expect(screen.getAllByText("Dia do plantio")).toHaveLength(2),
+      expect(screen.getAllByText("Árvore cadastrada")).toHaveLength(2),
     );
     expect(
       screen.queryByText("Ainda não há fotos de acompanhamento para esta árvore."),
     ).not.toBeInTheDocument();
   });
 
-  it("não mostra o ícone de QR Code quando a árvore não tem url_qrcode", async () => {
-    configurarRespostasIniciais([]);
+  it("mostra o marco inicial mesmo quando a árvore não tem foto (em semeadura)", async () => {
+    configurarRespostasIniciais([], { ...arvore, url_foto_inicial: null });
 
     renderDetalhe();
 
-    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getAllByText("Árvore cadastrada")).toHaveLength(2),
+    );
     expect(
-      screen.queryByRole("button", { name: "Ver QR Code da árvore" }),
+      screen.queryByText("Ainda não há fotos de acompanhamento para esta árvore."),
     ).not.toBeInTheDocument();
   });
 
-  it("mostra o ícone de QR Code e abre/fecha o lightbox com a imagem", async () => {
-    configurarRespostasIniciais([], {
-      ...arvore,
-      url_qrcode: "https://exemplo.com/qrcode.jpg",
-    });
+  it("ordena o histórico por data_evento quando ela existe, não por data_atualizacao", async () => {
+    // data_evento é anterior ao created_at da árvore — o marco de histórico
+    // deve aparecer antes do marco inicial na timeline.
+    configurarRespostasIniciais([
+      {
+        id: 2,
+        comentario: "Semeadura retroativa",
+        etapa: "semeadura",
+        data_evento: "2026-01-01T12:00:00",
+        data_atualizacao: "2026-08-01T12:00:00",
+      },
+    ]);
 
     renderDetalhe();
 
-    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getAllByText("Semeadura retroativa")).toHaveLength(2),
+    );
 
-    const botaoQrcode = screen.getByRole("button", {
-      name: "Ver QR Code da árvore",
-    });
-    expect(botaoQrcode).toBeInTheDocument();
-
-    await userEvent.click(botaoQrcode);
-
-    expect(
-      screen.getByAltText("QR Code da árvore de Ely Jr."),
-    ).toHaveAttribute("src", "https://exemplo.com/qrcode.jpg");
-
-    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
-
-    expect(
-      screen.queryByAltText("QR Code da árvore de Ely Jr."),
-    ).not.toBeInTheDocument();
+    const textosData = screen.getAllByText(/janeiro de 2026|junho de 2026/);
+    // o primeiro texto de data encontrado no DOM deve ser o da semeadura
+    // retroativa (janeiro), que vem antes do marco inicial (junho).
+    expect(textosData[0]).toHaveTextContent("janeiro de 2026");
   });
 
   it("não mostra o botão de adicionar foto para visitante anônimo", async () => {
@@ -160,5 +160,44 @@ describe("DetalheArvore", () => {
         }),
       ),
     );
+  });
+
+  it("não mostra o ícone de QR Code quando a árvore não tem url_qrcode", async () => {
+    configurarRespostasIniciais([]);
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    expect(
+      screen.queryByRole("button", { name: "Ver QR Code da árvore" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra o ícone de QR Code e abre/fecha o lightbox com a imagem", async () => {
+    configurarRespostasIniciais([], {
+      ...arvore,
+      url_qrcode: "https://exemplo.com/qrcode.jpg",
+    });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+
+    const botaoQrcode = screen.getByRole("button", {
+      name: "Ver QR Code da árvore",
+    });
+    expect(botaoQrcode).toBeInTheDocument();
+
+    await userEvent.click(botaoQrcode);
+
+    expect(
+      screen.getByAltText("QR Code da árvore de Ely Jr."),
+    ).toHaveAttribute("src", "https://exemplo.com/qrcode.jpg");
+
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+
+    expect(
+      screen.queryByAltText("QR Code da árvore de Ely Jr."),
+    ).not.toBeInTheDocument();
   });
 });

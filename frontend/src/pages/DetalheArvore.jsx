@@ -119,22 +119,28 @@ export default function DetalheArvore() {
     );
   }
 
+  const marcoInicial = {
+    ...arvore,
+    id: "inicial",
+    tipo: "inicial",
+    data: arvore.created_at,
+    foto: arvore.url_foto_inicial,
+    comentario: "Árvore cadastrada",
+  };
+
   const marcos = [
-    ...(arvore.url_foto_inicial
-      ? [
-          {
-            id: "plantio",
-            data: arvore.data_plantio,
-            foto: arvore.url_foto_inicial,
-            comentario: "Dia do plantio",
-          },
-        ]
-      : []),
+    marcoInicial,
     ...historico.map((item) => ({
       id: item.id,
-      data: item.data_atualizacao,
+      tipo: "historico",
+      data: item.data_evento ?? item.data_atualizacao,
       foto: item.url_foto,
       comentario: item.comentario,
+      etapa: item.etapa,
+      altura: item.altura_cm,
+      registrado_por: item.registrado_por,
+      data_evento: item.data_evento,
+      data_atualizacao: item.data_atualizacao,
     })),
   ].sort((a, b) => new Date(a.data) - new Date(b.data));
 

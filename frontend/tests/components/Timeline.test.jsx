@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Timeline from "../../src/components/Timeline";
+
+vi.mock("../../src/services/api", () => ({
+  default: { get: vi.fn() },
+}));
 
 function formatarDataEsperada(data) {
   return new Date(data).toLocaleDateString("pt-BR", {
@@ -14,15 +18,20 @@ function formatarDataEsperada(data) {
 const marcos = [
   {
     id: "1",
+    tipo: "inicial",
     data: "2026-01-10T12:00:00",
     foto: "https://x/plantio.jpg",
     comentario: "Dia do plantio",
+    especie: "Ypê Amarelo",
+    nome_crianca: "Ely",
   },
   {
     id: "2",
+    tipo: "historico",
     data: "2026-02-15T12:00:00",
     foto: "https://x/crescimento.jpg",
     comentario: "Cresceu bastante",
+    etapa: "estufa",
   },
 ];
 
@@ -65,6 +74,52 @@ describe("Timeline", () => {
 
     expect(
       screen.queryByRole("button", { name: "Fechar" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("abre o painel de evento inicial ao clicar na bolinha do marco inicial", async () => {
+    render(<Timeline marcos={marcos} />);
+
+    const bolinhas = screen.getAllByRole("button", {
+      name: "Ver detalhes: Dia do plantio",
+    });
+    await userEvent.click(bolinhas[0]);
+
+    expect(
+      screen.getByRole("heading", { name: "Árvore cadastrada" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Ypê Amarelo")).toBeInTheDocument();
+  });
+
+  it("abre o painel de histórico ao clicar na bolinha de um marco de acompanhamento", async () => {
+    render(<Timeline marcos={marcos} />);
+
+    const bolinhas = screen.getAllByRole("button", {
+      name: "Ver detalhes: Cresceu bastante",
+    });
+    await userEvent.click(bolinhas[0]);
+
+    expect(
+      screen.getByRole("heading", { name: "Na estufa" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Comentário")).toBeInTheDocument();
+  });
+
+  it("fecha o painel de evento ao clicar no X", async () => {
+    render(<Timeline marcos={marcos} />);
+
+    const bolinhas = screen.getAllByRole("button", {
+      name: "Ver detalhes: Dia do plantio",
+    });
+    await userEvent.click(bolinhas[0]);
+    expect(
+      screen.getByRole("heading", { name: "Árvore cadastrada" }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+
+    expect(
+      screen.queryByRole("heading", { name: "Árvore cadastrada" }),
     ).not.toBeInTheDocument();
   });
 });

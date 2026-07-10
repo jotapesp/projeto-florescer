@@ -1,5 +1,7 @@
 import { useState } from "react";
 import Lightbox from "./Lightbox";
+import PainelEventoInicial from "./PainelEventoInicial";
+import PainelHistorico from "./PainelHistorico";
 
 const ITENS_POR_LINHA = 3;
 
@@ -36,10 +38,22 @@ function FotoMarco({ marco, tamanho, onAmpliar }) {
   );
 }
 
-function MarcoDesktop({ marco, onAmpliar }) {
+function BolinhaMarco({ marco, onSelecionar, className = "" }) {
+  return (
+    <button
+      onClick={() => onSelecionar(marco)}
+      aria-label={`Ver detalhes: ${marco.comentario || formatarData(marco.data)}`}
+      className={`flex h-6 w-6 shrink-0 items-center justify-center ${className}`}
+    >
+      <span className="h-3 w-3 rounded-full bg-forest-600" />
+    </button>
+  );
+}
+
+function MarcoDesktop({ marco, onAmpliar, onSelecionar }) {
   return (
     <div className="flex w-32 flex-col items-center text-center">
-      <span className="h-3 w-3 shrink-0 rounded-full bg-forest-600" />
+      <BolinhaMarco marco={marco} onSelecionar={onSelecionar} />
       <span className="mt-2 text-xs font-medium text-forest-500">
         {formatarData(marco.data)}
       </span>
@@ -55,6 +69,7 @@ function MarcoDesktop({ marco, onAmpliar }) {
 
 export default function Timeline({ marcos }) {
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
+  const [eventoSelecionado, setEventoSelecionado] = useState(null);
 
   if (marcos.length === 0) {
     return (
@@ -73,7 +88,7 @@ export default function Timeline({ marcos }) {
         {marcos.map((marco, index) => (
           <li key={marco.id} className="flex gap-4">
             <div className="flex flex-col items-center">
-              <span className="h-3 w-3 shrink-0 rounded-full bg-forest-600" />
+              <BolinhaMarco marco={marco} onSelecionar={setEventoSelecionado} />
               {index < marcos.length - 1 && (
                 <span className="mt-1 w-px flex-1 bg-forest-300" />
               )}
@@ -112,7 +127,11 @@ export default function Timeline({ marcos }) {
                   />
                 ),
                 <div key={marco.id} className="flex flex-none justify-center px-2">
-                  <MarcoDesktop marco={marco} onAmpliar={setFotoAmpliada} />
+                  <MarcoDesktop
+                    marco={marco}
+                    onAmpliar={setFotoAmpliada}
+                    onSelecionar={setEventoSelecionado}
+                  />
                 </div>,
               ])}
             </div>
@@ -129,6 +148,20 @@ export default function Timeline({ marcos }) {
           src={fotoAmpliada.foto}
           alt={fotoAmpliada.comentario || "Foto de acompanhamento"}
           onClose={() => setFotoAmpliada(null)}
+        />
+      )}
+
+      {eventoSelecionado && eventoSelecionado.tipo === "inicial" && (
+        <PainelEventoInicial
+          arvore={eventoSelecionado}
+          onClose={() => setEventoSelecionado(null)}
+        />
+      )}
+
+      {eventoSelecionado && eventoSelecionado.tipo === "historico" && (
+        <PainelHistorico
+          evento={eventoSelecionado}
+          onClose={() => setEventoSelecionado(null)}
         />
       )}
     </>
