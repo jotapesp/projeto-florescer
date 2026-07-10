@@ -100,6 +100,12 @@ def test_cadastrar_arvore_sucesso(client, fake_supabase, foto_teste):
     assert body["dados_arvore"]["nome_crianca"] == "Ely Jr."
     assert "reducao_percentual" in body["performance_imagem"]
 
+    # regressão: vírgulas sobrando faziam esses campos virarem tuplas/listas
+    # em vez de valores simples (e a divisão pra calcular a redução quebrava
+    # com TypeError quando havia foto).
+    assert isinstance(body["performance_imagem"]["nome_arquivo"], str)
+    assert body["performance_imagem"]["reducao_percentual"].endswith("%")
+
     payload_inserido = fake_supabase.table("arvores").insert.call_args.args[0]
     assert payload_inserido["cadastrado_por"] == "user-abc"
     assert payload_inserido["especie"] == "Ypê Amarelo"
@@ -124,6 +130,91 @@ def test_cadastrar_arvore_sem_usuario_grava_cadastrado_por_nulo(
     assert res.status_code == 200
     payload_inserido = fake_supabase.table("arvores").insert.call_args.args[0]
     assert payload_inserido["cadastrado_por"] is None
+
+
+def test_cadastrar_arvore_aceita_campos_novos_opcionais(client, fake_supabase, foto_teste):
+    configurar_tabela(fake_supabase, "arvores", [{"id": 12}])
+
+    res = client.post(
+        "/api/arvores",
+        data={
+            "especie": "Ypê Amarelo",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "nome_cientifico": "Handroanthus albus",
+            "turma": "Pré I A - matutino",
+            "local_destino": "Praça Central",
+            "data_semeadura": "2026-05-01",
+            "data_plantio": "2026-09-15",
+            "latitude": "-20.123456",
+            "longitude": "-52.123456",
+        },
+        files={"foto": ("plantio.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_inserido = fake_supabase.table("arvores").insert.call_args.args[0]
+    assert payload_inserido["nome_cientifico"] == "Handroanthus albus"
+    assert payload_inserido["turma"] == "Pré I A - matutino"
+    assert payload_inserido["local_destino"] == "Praça Central"
+    assert str(payload_inserido["data_semeadura"]) == "2026-05-01"
+    assert str(payload_inserido["data_plantio"]) == "2026-09-15"
+    assert payload_inserido["latitude"] == -20.123456
+    assert payload_inserido["longitude"] == -52.123456
+
+
+def test_cadastrar_arvore_sem_foto_funciona_para_arvore_em_semeadura(client, fake_supabase):
+    """Árvore pode ser cadastrada antes do plantio (só semeada) — sem foto e
+    sem data_plantio, os dois agora opcionais."""
+    configurar_tabela(fake_supabase, "arvores", [{"id": 13, "url_foto_inicial": None}])
+
+    res = client.post(
+        "/api/arvores",
+        data={
+            "especie": "Ypê Amarelo",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "data_semeadura": "2026-05-01",
+        },
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+
+    # regressão: sem essa checagem, tamanho_original/tamanho_final ficavam
+    # como tupla (por causa da vírgula sobrando) e o campo "nome_arquivo"
+    # virava lista em vez de None.
+    assert body["performance_imagem"]["nome_arquivo"] is None
+    assert body["performance_imagem"]["tamanho_original_kb"] is None
+    assert body["performance_imagem"]["tamanho_comprimido_kb"] is None
+    assert body["performance_imagem"]["reducao_percentual"] is None
+
+    payload_inserido = fake_supabase.table("arvores").insert.call_args.args[0]
+    assert payload_inserido["url_foto_inicial"] is None
+    assert payload_inserido["data_plantio"] is None
+
+
+def test_cadastrar_arvore_sem_foto_ainda_gera_qrcode(client, fake_supabase, monkeypatch):
+    """Regressão: `extensao` só era definida dentro do `if foto is not None`,
+    mas era usada (fora dele) pro nome do arquivo do QR Code — sem foto, isso
+    quebrava com NameError, capturado silenciosamente pelo try/except do QR,
+    deixando toda árvore sem foto também sem QR Code."""
+    monkeypatch.setenv("FRONTEND_URL", "https://florescer.example")
+    url_publica_fake = fake_supabase.storage.get_public_url.return_value
+    configurar_tabela(fake_supabase, "arvores", [{"id": 14, "url_qrcode": url_publica_fake}])
+
+    res = client.post(
+        "/api/arvores",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["qrcode"]["url"] == url_publica_fake
+    fake_supabase.table("arvores").update.assert_called_once()
 
 
 def test_cadastrar_arvore_gera_e_salva_o_qrcode(client, fake_supabase, foto_teste, monkeypatch):
@@ -236,13 +327,209 @@ def test_cadastrar_arvore_falha_no_upload_retorna_500(client, fake_supabase, fot
     assert "Erro interno no servidor" in res.json()["detail"]
 
 
-def test_cadastrar_arvore_sem_foto_retorna_422(client, fake_supabase):
+def test_cadastrar_arvore_sem_campos_obrigatorios_retorna_422(client, fake_supabase):
     res = client.post(
         "/api/arvores",
+        data={"especie": "Ypê"},
+    )
+
+    assert res.status_code == 422
+
+
+def test_editar_arvore_sucesso_pelo_dono(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [
+            {
+                "id": 40,
+                "cadastrado_por": "user-abc",
+                "url_foto_inicial": "https://fake.supabase.co/foto-antiga.jpg",
+            }
+        ],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/arvore/40/editar",
+        data={
+            "especie": "Ypê Amarelo",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "data_plantio": "2026-09-10",
+        },
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    assert "realizada" in res.json()["mensagem"]
+
+    payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
+    assert str(payload_edicao["data_plantio"]) == "2026-09-10"
+    fake_supabase.table("arvores").eq.assert_any_call("id", 40)
+
+
+def test_editar_arvore_sucesso_por_admin_que_nao_cadastrou(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 41, "cadastrado_por": "outro-user", "url_foto_inicial": None}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+
+    res = client.post(
+        "/api/arvore/41/editar",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+
+
+def test_editar_arvore_sem_ser_dono_nem_admin_retorna_403(client, fake_supabase):
+    """Regressão: a condição de autorização já esteve invertida (usava `or`
+    em vez de `and`), o que fazia até o próprio dono da árvore ser barrado."""
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 42, "cadastrado_por": "outro-user", "url_foto_inicial": None}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/arvore/42/editar",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        headers={"x-usuario-id": "user-comum"},
+    )
+
+    assert res.status_code == 403
+    fake_supabase.table("arvores").update.assert_not_called()
+
+
+def test_editar_arvore_sem_perfil_encontrado_nao_derruba_com_500(client, fake_supabase):
+    """Usuário que cadastrou a própria árvore, mas sem linha em `perfis`
+    (edge case) — não deve estourar IndexError, só considerar não-admin."""
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 43, "cadastrado_por": "user-abc", "url_foto_inicial": None}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [])
+
+    res = client.post(
+        "/api/arvore/43/editar",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+
+
+def test_editar_arvore_inexistente_retorna_404(client, fake_supabase):
+    configurar_tabela(fake_supabase, "arvores", [])
+
+    res = client.post(
+        "/api/arvore/999/editar",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 404
+    fake_supabase.table("arvores").update.assert_not_called()
+
+
+def test_editar_arvore_sem_foto_nova_preserva_foto_existente(client, fake_supabase):
+    """Regressão: editar qualquer campo sem mandar foto nova não pode apagar
+    a foto que a árvore já tinha (url_foto só era atribuída dentro do
+    `if foto is not None`, e sem valor padrão isso ou quebrava com NameError
+    ou, numa correção ingênua, sobrescrevia com None)."""
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [
+            {
+                "id": 44,
+                "cadastrado_por": "user-abc",
+                "url_foto_inicial": "https://fake.supabase.co/foto-antiga.jpg",
+            }
+        ],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/arvore/44/editar",
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "turma": "Pré I A",
+        },
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_edicao["url_foto_inicial"] == "https://fake.supabase.co/foto-antiga.jpg"
+    assert payload_edicao["turma"] == "Pré I A"
+
+
+def test_editar_arvore_com_foto_nova_substitui_a_foto(client, fake_supabase, foto_teste):
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [
+            {
+                "id": 45,
+                "cadastrado_por": "user-abc",
+                "url_foto_inicial": "https://fake.supabase.co/foto-antiga.jpg",
+            }
+        ],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+    nova_url = fake_supabase.storage.get_public_url.return_value
+
+    res = client.post(
+        "/api/arvore/45/editar",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        files={"foto": ("nova.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_edicao["url_foto_inicial"] == nova_url
+
+
+def test_editar_arvore_sem_header_retorna_422(client, fake_supabase):
+    res = client.post(
+        "/api/arvore/46/editar",
         data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
     )
 
     assert res.status_code == 422
+
+
+def test_editar_arvore_sem_campos_obrigatorios_retorna_422(client, fake_supabase):
+    res = client.post(
+        "/api/arvore/46/editar",
+        data={},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 422
+
+
+def test_editar_arvore_erro_banco_retorna_500(client, fake_supabase):
+    tabela = fake_supabase.table("arvores")
+    tabela.execute.side_effect = Exception("falhou")
+
+    res = client.post(
+        "/api/arvore/47/editar",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 500
 
 
 def test_historico_get_sucesso(client, fake_supabase):
@@ -274,7 +561,7 @@ def test_historico_post_sucesso(client, fake_supabase, foto_teste):
 
     res = client.post(
         "/api/arvore/1/historico",
-        data={"comentario": "A muda já está com 40cm"},
+        data={"comentario": "A muda já está com 40cm", "etapa": "estufa", "altura": "40.5"},
         files={"foto": ("acompanhamento.jpg", foto_teste(), "image/jpeg")},
         headers={"x-usuario-id": "user-abc"},
     )
@@ -286,11 +573,44 @@ def test_historico_post_sucesso(client, fake_supabase, foto_teste):
     payload_inserido = fake_supabase.table("historico_arvore").insert.call_args.args[0]
     assert payload_inserido["arvore_id"] == 1
     assert payload_inserido["comentario"] == "A muda já está com 40cm"
+    assert payload_inserido["etapa"] == "estufa"
+    assert payload_inserido["altura_cm"] == 40.5
+    assert payload_inserido["registrado_por"] == "user-abc"
+
+
+def test_historico_post_etapa_e_obrigatoria_retorna_422(client, fake_supabase):
+    res = client.post(
+        "/api/arvore/1/historico",
+        data={"comentario": "sem etapa"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 422
+
+
+def test_historico_post_sem_foto_funciona_so_com_altura(client, fake_supabase):
+    """Regressão: foto virou opcional — dá pra registrar só uma medição de
+    altura, sem precisar enviar foto nova toda visita."""
+    configurar_tabela(
+        fake_supabase, "historico_arvore", [{"id": 6, "arvore_id": 1, "altura_cm": 42.5}]
+    )
+
+    res = client.post(
+        "/api/arvore/1/historico",
+        data={"etapa": "estufa", "altura": "42.5"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_inserido = fake_supabase.table("historico_arvore").insert.call_args.args[0]
+    assert payload_inserido["url_foto"] is None
+    assert payload_inserido["altura_cm"] == 42.5
 
 
 def test_historico_post_sem_usuario_logado_retorna_422(client, fake_supabase, foto_teste):
     res = client.post(
         "/api/arvore/1/historico",
+        data={"etapa": "estufa"},
         files={"foto": ("acompanhamento.jpg", foto_teste(), "image/jpeg")},
     )
 
@@ -302,9 +622,10 @@ def test_historico_post_erro_interno_retorna_500(client, fake_supabase, foto_tes
 
     res = client.post(
         "/api/arvore/1/historico",
+        data={"etapa": "estufa"},
         files={"foto": ("acompanhamento.jpg", foto_teste(), "image/jpeg")},
         headers={"x-usuario-id": "user-abc"},
     )
 
     assert res.status_code == 500
-    assert "Erro ao adicionar foto" in res.json()["detail"]
+    assert "Erro ao adicionar dados de acompanhamento" in res.json()["detail"]

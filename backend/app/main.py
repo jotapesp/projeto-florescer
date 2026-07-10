@@ -1,5 +1,6 @@
 import uuid
 import os
+from datetime import date
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from app.utils.image_helper import compress_image
@@ -32,34 +33,60 @@ async def cadastrar_arvore(
     nome_crianca: str = Form(...),
     escola: str = Form(...),
     comunidade: str = Form(None),
-    foto: UploadFile = File(...),
-    x_usuario_id: str = Header(None, description="ID do usuário logado que está cadastrando a árvore")
+    foto: UploadFile = File(None),
+    x_usuario_id: str = Header(None, description="ID do usuário logado que está cadastrando a árvore"),
+    nome_cientifico: str = Form(None),
+    turma: str = Form(None),
+    local_destino: str = Form(None),
+    data_semeadura: date = Form(None),
+    data_plantio: date = Form(None),
+    latitude: float = Form(None),
+    longitude: float = Form(None)
 ):
+
     BASE_URL = os.getenv("FRONTEND_URL")
     try:
-        foto_original_bytes = await foto.read()
-        tamanho_original = len(foto_original_bytes) / 1024
-
-        # aplicar compressao
-        foto_comprimida_bytes = compress_image(foto_original_bytes)
-        tamanho_final = len(foto_comprimida_bytes) / 1024
+        url_foto = None
+        nome_arquivo_foto = None
+        tamanho_original = None
+        tamanho_final = None
+        reducao_percentual = None
         extensao = "jpg"
-        nome_arquivo = f"{uuid.uuid4()}.{extensao}"
+        if foto is not None:
+            foto_original_bytes = await foto.read()
+            tamanho_original = len(foto_original_bytes) / 1024
 
-        storage_response = supabase.storage.from_("fotos-arvores").upload(
-            path=nome_arquivo,
-            file=foto_comprimida_bytes,
-            file_options={"content-type": "image/jpeg"}
-        )
+            # aplicar compressao
+            foto_comprimida_bytes = compress_image(foto_original_bytes)
+            tamanho_final = len(foto_comprimida_bytes) / 1024
+            nome_arquivo = f"{uuid.uuid4()}.{extensao}"
 
-        url_foto = supabase.storage.from_("fotos-arvores").get_public_url(nome_arquivo)
+            nome_arquivo_foto = foto.filename
+            tamanho_original = round(tamanho_original, 2)
+            tamanho_final = round(tamanho_final, 2)
+            reducao_percentual = f"{round((1 - (tamanho_final/tamanho_original))*100, 2)}%"
+
+            storage_response = supabase.storage.from_("fotos-arvores").upload(
+                path=nome_arquivo,
+                file=foto_comprimida_bytes,
+                file_options={"content-type": "image/jpeg"}
+            )
+
+            url_foto = supabase.storage.from_("fotos-arvores").get_public_url(nome_arquivo)
         dados_insercao = {
             "especie": especie,
             "nome_crianca": nome_crianca,
             "escola": escola,
             "comunidade": comunidade,
             "url_foto_inicial": url_foto,
-            "cadastrado_por": x_usuario_id
+            "cadastrado_por": x_usuario_id,
+            "nome_cientifico": nome_cientifico,
+            "turma": turma,
+            "local_destino": local_destino,
+            "data_semeadura": data_semeadura,
+            "data_plantio": data_plantio,
+            "latitude": latitude,
+            "longitude": longitude
         }
 
         banco_response = supabase.table("arvores").insert(dados_insercao).execute()
@@ -98,10 +125,10 @@ async def cadastrar_arvore(
                 "comunidade": comunidade
             },
             "performance_imagem": {
-                "nome_arquivo": foto.filename,
-                "tamanho_original_kb": round(tamanho_original, 2),
-                "tamanho_comprimido_kb": round(tamanho_final, 2),
-                "reducao_percentual": f"{round((1 - (tamanho_final/tamanho_original))*100, 2)}%"
+                "nome_arquivo": nome_arquivo_foto,
+                "tamanho_original_kb": tamanho_original,
+                "tamanho_comprimido_kb": tamanho_final,
+                "reducao_percentual": reducao_percentual
             },
             "qrcode": {
                 "nome_arquivo": nome_arquivo_qr,
@@ -110,7 +137,89 @@ async def cadastrar_arvore(
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
-    
+
+@app.post("/api/arvore/{arvore_id}/editar")
+async def editar_arvore(
+    arvore_id: int,
+    x_usuario_id: str = Header(..., description="ID do usuário logado que está cadastrando a árvore"),
+    especie: str = Form(...),
+    nome_crianca: str = Form(...),
+    escola: str = Form(...),
+    comunidade: str = Form(None),
+    foto: UploadFile = File(None),
+    nome_cientifico: str = Form(None),
+    turma: str = Form(None),
+    local_destino: str = Form(None),
+    data_semeadura: date = Form(None),
+    data_plantio: date = Form(None),
+    latitude: float = Form(None),
+    longitude: float = Form(None)
+):
+    try:
+        banco_response = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
+        if not banco_response.data:
+            raise HTTPException(status_code=404, detail=f"Árvore {arvore_id} não encontrada.")
+        url_foto = banco_response.data[0]["url_foto_inicial"]
+        
+        cadastrado_por = banco_response.data[0]["cadastrado_por"]
+        papel = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+        admin_flag = False
+        if papel.data:
+            admin_flag = (papel.data[0]["role"] == "admin")
+        if (x_usuario_id != cadastrado_por) and not admin_flag:
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Apenas administradores ou o usuário que cadastrou essa árvore podem editá-la"
+            )
+        
+        # bloco da foto inicial
+        if foto is not None:
+            foto_original_bytes = await foto.read()
+
+            # aplicar compressao
+            foto_comprimida_bytes = compress_image(foto_original_bytes)
+            extensao = "jpg"
+            nome_arquivo = f"{uuid.uuid4()}.{extensao}"
+
+            storage_response = supabase.storage.from_("fotos-arvores").upload(
+                path=nome_arquivo,
+                file=foto_comprimida_bytes,
+                file_options={"content-type": "image/jpeg"}
+            )
+
+            url_foto = supabase.storage.from_("fotos-arvores").get_public_url(nome_arquivo)
+
+        dados_edicao = {
+            "especie": especie,
+            "nome_crianca": nome_crianca,
+            "escola": escola,
+            "comunidade": comunidade,
+            "url_foto_inicial": url_foto,
+            "nome_cientifico": nome_cientifico,
+            "turma": turma,
+            "local_destino": local_destino,
+            "data_semeadura": data_semeadura,
+            "data_plantio": data_plantio,
+            "latitude": latitude,
+            "longitude": longitude
+        }
+
+        banco_response = (
+            supabase.table("arvores")
+            .update(dados_edicao).eq("id", arvore_id)
+            .execute()
+        )
+
+        if not banco_response.data:
+            raise HTTPException(status_code=500, detail=f"Erro interno no servidor.")
+
+        return {"mensagem": f"Edição da árvore {arvore_id} realizada", "dados_novos": banco_response.data}
+
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
+        
 @app.get("/api/arvores")
 async def listar_arvores(cadastrado_por: str = None):
     try:
@@ -161,39 +270,47 @@ async def listar_historico(arvore_id: int):
         raise HTTPException(status_code=500, detail=f"Erro ao buscar histórico: {str(e)}")
 
 @app.post("/api/arvore/{arvore_id}/historico")
-async def adicionar_foto_historico(
+async def adicionar_historico(
     arvore_id: int,
+    etapa: str = Form(...),
     comentario: str = Form(None),
-    foto: UploadFile = File(...),
-    x_usuario_id: str = Header(..., description="ID do usuário logado que está adicionando a foto")
+    foto: UploadFile = File(None),
+    x_usuario_id: str = Header(..., description="ID do usuário logado que está adicionando a foto"),
+    altura: float = Form(None),
 ):
     try:
-        foto_original_bytes = await foto.read()
-        foto_comprimida_bytes = compress_image(foto_original_bytes)
-        nome_arquivo = f"{uuid.uuid4()}.jpg"
+        url_foto = None
+        if foto is not None:
+            foto_original_bytes = await foto.read()
+            foto_comprimida_bytes = compress_image(foto_original_bytes)
+            nome_arquivo = f"{uuid.uuid4()}.jpg"
 
-        supabase.storage.from_("fotos-arvores").upload(
-            path=nome_arquivo,
-            file=foto_comprimida_bytes,
-            file_options={"content-type": "image/jpeg"}
-        )
+            supabase.storage.from_("fotos-arvores").upload(
+                path=nome_arquivo,
+                file=foto_comprimida_bytes,
+                file_options={"content-type": "image/jpeg"}
+            )
 
-        url_foto = supabase.storage.from_("fotos-arvores").get_public_url(nome_arquivo)
+            url_foto = supabase.storage.from_("fotos-arvores").get_public_url(nome_arquivo)
+        
         dados_insercao = {
             "arvore_id": arvore_id,
             "url_foto": url_foto,
-            "comentario": comentario
+            "comentario": comentario,
+            "altura_cm": altura,
+            "registrado_por": x_usuario_id,
+            "etapa": etapa
         }
 
         banco_response = supabase.table("historico_arvore").insert(dados_insercao).execute()
 
         return {
-            "mensagem": "Foto de acompanhamento adicionada",
+            "mensagem": "Dados de acompanhamento adicionados",
             "dados": banco_response.data[0]
         }
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erro ao adicionar foto de acompanhamento: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Erro ao adicionar dados de acompanhamento: {str(e)}")
 
 
 @app.post("/api/admin/usuarios")
