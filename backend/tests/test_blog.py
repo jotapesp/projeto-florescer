@@ -4,33 +4,44 @@ from tests.helpers import configurar_tabela
 def test_criar_post_sem_imagens_sucesso(client, fake_supabase):
     configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
     configurar_tabela(
-        fake_supabase, "posts", [{"id": 1, "autor": "admin-1", "texto": "Novidade"}]
+        fake_supabase,
+        "posts",
+        [{"id": 1, "autor": "admin-1", "titulo": "Novidade", "texto": "Texto da novidade"}],
     )
 
     res = client.post(
         "/api/posts",
-        json={"texto": "Novidade"},
+        json={"titulo": "Novidade", "texto": "Texto da novidade"},
         headers={"x-usuario-id": "admin-1"},
     )
 
     assert res.status_code == 200
     body = res.json()
     assert body["mensagem"] == "Post publicado"
-    assert body["dados"] == {"id": 1, "autor": "admin-1", "texto": "Novidade"}
+    assert body["dados"] == {
+        "id": 1,
+        "autor": "admin-1",
+        "titulo": "Novidade",
+        "texto": "Texto da novidade",
+    }
 
     payload_inserido = fake_supabase.table("posts").insert.call_args.args[0]
-    assert payload_inserido == {"autor": "admin-1", "texto": "Novidade"}
+    assert payload_inserido == {
+        "autor": "admin-1",
+        "texto": "Texto da novidade",
+        "titulo": "Novidade",
+    }
     fake_supabase.table("img_posts").insert.assert_not_called()
 
 
 def test_criar_post_com_uma_imagem(client, fake_supabase):
     configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
-    configurar_tabela(fake_supabase, "posts", [{"id": 2, "texto": "Com foto"}])
+    configurar_tabela(fake_supabase, "posts", [{"id": 2, "titulo": "Com foto", "texto": "..."}])
     configurar_tabela(fake_supabase, "img_posts", [{"id": 1, "post_id": 2}])
 
     res = client.post(
         "/api/posts",
-        json={"texto": "Com foto", "imagens": ["https://x/1.jpg"]},
+        json={"titulo": "Com foto", "texto": "...", "imagens": ["https://x/1.jpg"]},
         headers={"x-usuario-id": "admin-1"},
     )
 
@@ -41,12 +52,18 @@ def test_criar_post_com_uma_imagem(client, fake_supabase):
 
 def test_criar_post_com_duas_imagens(client, fake_supabase):
     configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
-    configurar_tabela(fake_supabase, "posts", [{"id": 3, "texto": "Com duas fotos"}])
+    configurar_tabela(
+        fake_supabase, "posts", [{"id": 3, "titulo": "Com duas fotos", "texto": "..."}]
+    )
     configurar_tabela(fake_supabase, "img_posts", [{"id": 1}, {"id": 2}])
 
     res = client.post(
         "/api/posts",
-        json={"texto": "Com duas fotos", "imagens": ["https://x/1.jpg", "https://x/2.jpg"]},
+        json={
+            "titulo": "Com duas fotos",
+            "texto": "...",
+            "imagens": ["https://x/1.jpg", "https://x/2.jpg"],
+        },
         headers={"x-usuario-id": "admin-1"},
     )
 
@@ -63,13 +80,16 @@ def test_criar_post_com_mais_de_duas_imagens_usa_so_as_2_primeiras(client, fake_
     o índice fixo `dados.imagens[1]` quebrava com 1 imagem só; aqui garantimos
     que 3+ imagens não quebra e usa apenas as 2 primeiras."""
     configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
-    configurar_tabela(fake_supabase, "posts", [{"id": 4, "texto": "Com três fotos"}])
+    configurar_tabela(
+        fake_supabase, "posts", [{"id": 4, "titulo": "Com três fotos", "texto": "..."}]
+    )
     configurar_tabela(fake_supabase, "img_posts", [{"id": 1}, {"id": 2}])
 
     res = client.post(
         "/api/posts",
         json={
-            "texto": "Com três fotos",
+            "titulo": "Com três fotos",
+            "texto": "...",
             "imagens": ["https://x/1.jpg", "https://x/2.jpg", "https://x/3.jpg"],
         },
         headers={"x-usuario-id": "admin-1"},
@@ -89,7 +109,7 @@ def test_criar_post_sem_ser_admin_retorna_403(client, fake_supabase):
 
     res = client.post(
         "/api/posts",
-        json={"texto": "Não deveria publicar"},
+        json={"titulo": "Não deveria", "texto": "Não deveria publicar"},
         headers={"x-usuario-id": "user-comum"},
     )
 
@@ -103,7 +123,7 @@ def test_criar_post_sem_perfil_encontrado_retorna_403(client, fake_supabase):
 
     res = client.post(
         "/api/posts",
-        json={"texto": "Sem perfil"},
+        json={"titulo": "Sem perfil", "texto": "Sem perfil"},
         headers={"x-usuario-id": "usuario-inexistente"},
     )
 
@@ -111,7 +131,9 @@ def test_criar_post_sem_perfil_encontrado_retorna_403(client, fake_supabase):
 
 
 def test_criar_post_sem_header_retorna_422(client, fake_supabase):
-    res = client.post("/api/posts", json={"texto": "Sem header"})
+    res = client.post(
+        "/api/posts", json={"titulo": "Sem header", "texto": "Sem header"}
+    )
 
     assert res.status_code == 422
 
@@ -119,7 +141,17 @@ def test_criar_post_sem_header_retorna_422(client, fake_supabase):
 def test_criar_post_sem_texto_retorna_422(client, fake_supabase):
     res = client.post(
         "/api/posts",
-        json={},
+        json={"titulo": "Só título"},
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 422
+
+
+def test_criar_post_sem_titulo_retorna_422(client, fake_supabase):
+    res = client.post(
+        "/api/posts",
+        json={"texto": "Só texto"},
         headers={"x-usuario-id": "admin-1"},
     )
 
@@ -133,7 +165,11 @@ def test_criar_post_nao_aceita_autor_do_cliente(client, fake_supabase):
 
     client.post(
         "/api/posts",
-        json={"texto": "Tentando se passar por outro usuário", "autor": "outro-usuario"},
+        json={
+            "titulo": "Título",
+            "texto": "Tentando se passar por outro usuário",
+            "autor": "outro-usuario",
+        },
         headers={"x-usuario-id": "admin-1"},
     )
 
@@ -148,7 +184,7 @@ def test_criar_post_erro_banco_retorna_500(client, fake_supabase):
 
     res = client.post(
         "/api/posts",
-        json={"texto": "Vai falhar"},
+        json={"titulo": "Vai falhar", "texto": "Vai falhar"},
         headers={"x-usuario-id": "admin-1"},
     )
 
@@ -157,7 +193,10 @@ def test_criar_post_erro_banco_retorna_500(client, fake_supabase):
 
 
 def test_listar_posts_pagina_padrao(client, fake_supabase):
-    dados = [{"id": 1, "texto": "Post 1"}, {"id": 2, "texto": "Post 2"}]
+    dados = [
+        {"id": 1, "titulo": "Post 1", "texto": "..."},
+        {"id": 2, "titulo": "Post 2", "texto": "..."},
+    ]
     configurar_tabela(fake_supabase, "posts", dados, count=2)
 
     res = client.get("/api/posts")
@@ -266,17 +305,21 @@ def test_apagar_post_erro_banco_retorna_500(client, fake_supabase):
 
 def test_editar_post_sucesso(client, fake_supabase):
     configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
-    configurar_tabela(fake_supabase, "posts", [{"id": 9, "texto": "Editado"}])
+    configurar_tabela(
+        fake_supabase, "posts", [{"id": 9, "titulo": "Editado", "texto": "Editado"}]
+    )
 
     res = client.post(
         "/api/posts/9/editar",
-        json={"texto": "Editado"},
+        json={"titulo": "Editado", "texto": "Editado"},
         headers={"x-usuario-id": "admin-1"},
     )
 
     assert res.status_code == 200
     assert res.json()["status"] == "Post 9 editado"
-    fake_supabase.table("posts").update.assert_called_once_with({"texto": "Editado"})
+    fake_supabase.table("posts").update.assert_called_once_with(
+        {"texto": "Editado", "titulo": "Editado"}
+    )
     fake_supabase.table("posts").eq.assert_called_once_with("id", 9)
 
 
@@ -285,7 +328,7 @@ def test_editar_post_sem_ser_admin_retorna_403(client, fake_supabase):
 
     res = client.post(
         "/api/posts/9/editar",
-        json={"texto": "Não deveria editar"},
+        json={"titulo": "Não deveria", "texto": "Não deveria editar"},
         headers={"x-usuario-id": "user-comum"},
     )
 
@@ -294,7 +337,9 @@ def test_editar_post_sem_ser_admin_retorna_403(client, fake_supabase):
 
 
 def test_editar_post_sem_header_retorna_422(client, fake_supabase):
-    res = client.post("/api/posts/9/editar", json={"texto": "Sem header"})
+    res = client.post(
+        "/api/posts/9/editar", json={"titulo": "Sem header", "texto": "Sem header"}
+    )
 
     assert res.status_code == 422
 
@@ -302,7 +347,17 @@ def test_editar_post_sem_header_retorna_422(client, fake_supabase):
 def test_editar_post_sem_texto_retorna_422(client, fake_supabase):
     res = client.post(
         "/api/posts/9/editar",
-        json={},
+        json={"titulo": "Só título"},
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 422
+
+
+def test_editar_post_sem_titulo_retorna_422(client, fake_supabase):
+    res = client.post(
+        "/api/posts/9/editar",
+        json={"texto": "Só texto"},
         headers={"x-usuario-id": "admin-1"},
     )
 
@@ -316,7 +371,7 @@ def test_editar_post_erro_banco_retorna_500(client, fake_supabase):
 
     res = client.post(
         "/api/posts/9/editar",
-        json={"texto": "Vai falhar"},
+        json={"titulo": "Vai falhar", "texto": "Vai falhar"},
         headers={"x-usuario-id": "admin-1"},
     )
 

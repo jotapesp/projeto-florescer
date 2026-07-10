@@ -391,6 +391,7 @@ async def criar_post(
         dados_insercao = {
             "autor": x_usuario_id,
             "texto": dados.texto,
+            "titulo": dados.titulo
         }
 
         banco_response = supabase.table("posts").insert(dados_insercao).execute()
@@ -483,7 +484,7 @@ async def editar_post(
             raise HTTPException(status_code=403, detail="Acesso negado: Apenas administradores podem apagar posts.")
         banco_response = (
             supabase.table("posts")
-            .update({"texto": dados.texto}).eq("id", post_id)
+            .update({"texto": dados.texto, "titulo": dados.titulo}).eq("id", post_id)
             .execute()
         )
         return {"status": f"Post {post_id} editado"}
