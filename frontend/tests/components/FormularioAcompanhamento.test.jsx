@@ -53,7 +53,7 @@ describe("FormularioAcompanhamento", () => {
       "Cresceu bastante",
     );
     await userEvent.click(
-      screen.getByLabelText("Não informar essa data agora"),
+      screen.getByLabelText("Não informar a data deste ocorrido agora"),
     );
     // userEvent.type não simula bem os segmentos de um input[type=date] no
     // jsdom; fireEvent.change é a forma confiável de mudar o valor aqui.

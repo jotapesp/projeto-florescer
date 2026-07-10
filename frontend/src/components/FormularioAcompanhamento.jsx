@@ -104,7 +104,7 @@ export default function FormularioAcompanhamento({ arvoreId, onSucesso, onCancel
 
       <CampoDataOpcional
         label="Data do ocorrido"
-        labelCheckbox="Não informar essa data agora"
+        labelCheckbox="Não informar a data deste ocorrido agora"
         value={dataEvento}
         onChange={setDataEvento}
       />

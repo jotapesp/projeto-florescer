@@ -6,6 +6,37 @@ import Loading from "../components/Loading";
 import Timeline from "../components/Timeline";
 import Lightbox from "../components/Lightbox";
 import FormularioAcompanhamento from "../components/FormularioAcompanhamento";
+import PainelMapa from "../components/PainelMapa";
+import PainelDireito from "../components/PainelDireito";
+
+function IconeLocalizacao() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="h-5 w-5"
+    >
+      <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z" />
+    </svg>
+  );
+}
+
+function IconeCalendario() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+    >
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path strokeLinecap="round" d="M16 2v4M8 2v4M3 10h18" />
+    </svg>
+  );
+}
 
 function IconeQrcode() {
   return (
@@ -49,6 +80,7 @@ export default function DetalheArvore() {
 
   const [mostrarForm, setMostrarForm] = useState(false);
   const [mostrarQrcode, setMostrarQrcode] = useState(false);
+  const [mostrarMapa, setMostrarMapa] = useState(false);
 
   async function carregarDados() {
     try {
@@ -153,6 +185,17 @@ export default function DetalheArvore() {
             </Link>
           )}
 
+          {arvore.latitude != null && arvore.longitude != null && (
+            <button
+              onClick={() => setMostrarMapa(true)}
+              title="Ver localização da árvore"
+              aria-label="Ver localização da árvore"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-forest-600 transition hover:bg-forest-100 hover:text-forest-800"
+            >
+              <IconeLocalizacao />
+            </button>
+          )}
+
           {arvore.url_qrcode && (
             <button
               onClick={() => setMostrarQrcode(true)}
@@ -174,42 +217,45 @@ export default function DetalheArvore() {
         />
       )}
 
+      {mostrarMapa && (
+        <PainelMapa
+          latitude={arvore.latitude}
+          longitude={arvore.longitude}
+          onClose={() => setMostrarMapa(false)}
+        />
+      )}
+
       <Timeline marcos={marcos} />
 
       {isAutenticado && (
         <div className="mt-8">
-          {!mostrarForm ? (
-            <button
-              onClick={() => setMostrarForm(true)}
-              aria-label="Adicionar foto de acompanhamento"
-              className="flex items-center gap-1 rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600"
-            >
-              <span className="text-lg leading-none">+</span>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-5 w-5"
-              >
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <circle cx="8.5" cy="9.5" r="1.5" fill="currentColor" stroke="none" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="m3 16 5-5 4 4 4-4 5 5" />
-              </svg>
-            </button>
-          ) : (
-            <FormularioAcompanhamento
-              arvoreId={id}
-              onSucesso={async () => {
-                setMostrarForm(false);
-                await carregarDados();
-              }}
-              onCancelar={() => setMostrarForm(false)}
-            />
-          )}
+          <button
+            onClick={() => setMostrarForm(true)}
+            aria-label="Adicionar foto de acompanhamento"
+            className="flex items-center gap-1 rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600"
+          >
+            <span className="text-lg leading-none">+</span>
+            <IconeCalendario />
+          </button>
         </div>
       )}
+
+      <PainelDireito
+        aberto={mostrarForm}
+        titulo="Adicionar acompanhamento"
+        onFechar={() => setMostrarForm(false)}
+      >
+        {mostrarForm && (
+          <FormularioAcompanhamento
+            arvoreId={id}
+            onSucesso={async () => {
+              setMostrarForm(false);
+              await carregarDados();
+            }}
+            onCancelar={() => setMostrarForm(false)}
+          />
+        )}
+      </PainelDireito>
     </div>
   );
 }

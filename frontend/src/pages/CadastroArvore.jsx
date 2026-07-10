@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import FileInput from "../components/FileInput";
 import CamposArvoreExtras from "../components/CamposArvoreExtras";
+import { obterLocalizacaoAtual } from "../utils/geolocalizacao";
 
 export default function CadastroArvore({
   modo = "criar",
@@ -16,6 +17,22 @@ export default function CadastroArvore({
   const [escola, setEscola] = useState(arvoreInicial?.escola ?? "");
   const [comunidade, setComunidade] = useState(arvoreInicial?.comunidade ?? "");
   const [foto, setFoto] = useState(null);
+
+  const [latitude, setLatitude] = useState(arvoreInicial?.latitude ?? null);
+  const [longitude, setLongitude] = useState(arvoreInicial?.longitude ?? null);
+  const [mostrarModalLocalizacao, setMostrarModalLocalizacao] = useState(false);
+  const [buscandoLocalizacao, setBuscandoLocalizacao] = useState(false);
+
+  useEffect(() => {
+    if (modo !== "criar") return;
+    obterLocalizacaoAtual().then((localizacao) => {
+      if (localizacao) {
+        setLatitude(localizacao.latitude);
+        setLongitude(localizacao.longitude);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [extras, setExtras] = useState({
     nome_cientifico: arvoreInicial?.nome_cientifico ?? "",
@@ -36,18 +53,7 @@ export default function CadastroArvore({
 
   const fotoAtualExiste = modo === "editar" && Boolean(arvoreInicial?.url_foto_inicial);
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setErro(null);
-
-    const temFotoFinal = Boolean(foto) || fotoAtualExiste;
-    if (!temFotoFinal && !extras.data_semeadura && !extras.data_plantio) {
-      setErro(
-        "Informe pelo menos uma foto, uma data de semeadura ou uma data de plantio.",
-      );
-      return;
-    }
-
+  async function enviarFormulario() {
     setEnviando(true);
 
     const formData = new FormData();
@@ -61,6 +67,8 @@ export default function CadastroArvore({
     if (extras.local_destino) formData.append("local_destino", extras.local_destino);
     if (extras.data_semeadura) formData.append("data_semeadura", extras.data_semeadura);
     if (extras.data_plantio) formData.append("data_plantio", extras.data_plantio);
+    if (latitude != null) formData.append("latitude", latitude);
+    if (longitude != null) formData.append("longitude", longitude);
 
     try {
       if (modo === "editar") {
@@ -85,6 +93,42 @@ export default function CadastroArvore({
     } finally {
       setEnviando(false);
     }
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setErro(null);
+
+    const temFotoFinal = Boolean(foto) || fotoAtualExiste;
+    if (!temFotoFinal && !extras.data_semeadura && !extras.data_plantio) {
+      setErro(
+        "Informe pelo menos uma foto, uma data de semeadura ou uma data de plantio.",
+      );
+      return;
+    }
+
+    if (modo === "criar" && (latitude == null || longitude == null)) {
+      setMostrarModalLocalizacao(true);
+      return;
+    }
+
+    await enviarFormulario();
+  }
+
+  async function confirmarSemLocalizacao() {
+    setMostrarModalLocalizacao(false);
+    await enviarFormulario();
+  }
+
+  async function tentarObterLocalizacaoNovamente() {
+    setMostrarModalLocalizacao(false);
+    setBuscandoLocalizacao(true);
+    const localizacao = await obterLocalizacaoAtual();
+    if (localizacao) {
+      setLatitude(localizacao.latitude);
+      setLongitude(localizacao.longitude);
+    }
+    setBuscandoLocalizacao(false);
   }
 
   return (
@@ -165,6 +209,10 @@ export default function CadastroArvore({
 
         {erro && <p className="text-sm text-red-600">{erro}</p>}
 
+        {buscandoLocalizacao && (
+          <p className="text-xs text-forest-500">Buscando localização...</p>
+        )}
+
         <button
           type="submit"
           disabled={enviando}
@@ -177,6 +225,42 @@ export default function CadastroArvore({
               : "Cadastrar árvore"}
         </button>
       </form>
+
+      {mostrarModalLocalizacao && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setMostrarModalLocalizacao(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="mb-2 text-lg font-semibold text-forest-900">
+              Localização não encontrada
+            </h2>
+            <p className="mb-6 text-sm text-forest-700">
+              Não conseguimos obter a localização desta árvore. Você pode
+              cadastrá-la sem localização ou tentar novamente.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={confirmarSemLocalizacao}
+                className="rounded-lg border border-forest-300 px-4 py-2 font-semibold text-forest-700 transition hover:bg-forest-100"
+              >
+                Confirmar
+              </button>
+              <button
+                type="button"
+                onClick={tentarObterLocalizacaoNovamente}
+                className="rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600"
+              >
+                Inserir localização
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

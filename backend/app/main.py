@@ -83,8 +83,8 @@ async def cadastrar_arvore(
             "nome_cientifico": nome_cientifico,
             "turma": turma,
             "local_destino": local_destino,
-            "data_semeadura": data_semeadura,
-            "data_plantio": data_plantio,
+            "data_semeadura": data_semeadura.isoformat() if data_semeadura else None,
+            "data_plantio": data_plantio.isoformat() if data_plantio else None,
             "latitude": latitude,
             "longitude": longitude
         }
@@ -198,8 +198,8 @@ async def editar_arvore(
             "nome_cientifico": nome_cientifico,
             "turma": turma,
             "local_destino": local_destino,
-            "data_semeadura": data_semeadura,
-            "data_plantio": data_plantio,
+            "data_semeadura": data_semeadura.isoformat() if data_semeadura else None,
+            "data_plantio": data_plantio.isoformat() if data_plantio else None,
             "latitude": latitude,
             "longitude": longitude
         }
@@ -301,7 +301,7 @@ async def adicionar_historico(
             "altura_cm": altura,
             "registrado_por": x_usuario_id,
             "etapa": etapa,
-            "data_evento": data_evento
+            "data_evento": data_evento.isoformat() if data_evento else None
         }
 
         banco_response = supabase.table("historico_arvore").insert(dados_insercao).execute()

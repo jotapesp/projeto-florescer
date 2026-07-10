@@ -1,6 +1,6 @@
 # Testes
 
-**265 testes automatizados** no total — 110 no backend (pytest), 155 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
+**282 testes automatizados** no total — 112 no backend (pytest), 170 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
 
 ## Backend — `backend/tests/` (pytest)
 
@@ -20,7 +20,9 @@ pytest tests/test_auth.py::test_login_nao_reutiliza_client_administrativo -v   #
 - `client` — `TestClient` do FastAPI.
 - `foto_teste` — gera bytes de uma imagem JPEG real e pequena via Pillow, para simular upload.
 
-**Teste de regressão notável:** `tests/test_auth.py::test_login_nao_reutiliza_client_administrativo` — garante que o login nunca chama `sign_in_with_password` no client administrativo compartilhado (o bug descrito em [`arquitetura.md`](arquitetura.md)).
+**Testes de regressão notáveis:**
+- `tests/test_auth.py::test_login_nao_reutiliza_client_administrativo` — garante que o login nunca chama `sign_in_with_password` no client administrativo compartilhado (o bug descrito em [`arquitetura.md`](arquitetura.md)).
+- `tests/test_arvores.py` — vários dos campos de data (`data_semeadura`, `data_plantio`, `data_evento`) são comparados com `==` direto contra uma string (não `str(valor) ==`), de propósito: um objeto `datetime.date` bruto também "parece certo" com `str()` (`str(date(2026,5,1)) == "2026-05-01"` é `True`), mas quebra a serialização JSON de verdade contra o Supabase (`fake_supabase` mocka a chamada e não pega isso). Já aconteceu de um campo assim ir pro dict de inserção sem `.isoformat()` e só quebrar em produção.
 
 Arquivos: `test_health.py`, `test_arvores.py`, `test_auth.py`, `test_admin.py`, `test_galeria.py`, `test_blog.py`, `test_schemas.py`, `test_image_helper.py`, `test_qrcode_helper.py`, `test_database.py`.
 
@@ -43,12 +45,14 @@ vi.mock("../../src/services/api", () => ({
 ```
 (mockar a instância do Axios automaticamente não funciona de forma confiável).
 
-### Duas pegadinhas de ambiente já resolvidas
+### Pegadinhas de ambiente já resolvidas
 
-Se um teste que usa `localStorage` ou upload de arquivo começar a falhar "do nada", cheque isto antes de suspeitar do componente:
+Se um teste que usa `localStorage`, upload de arquivo ou mapa começar a falhar "do nada", cheque isto antes de suspeitar do componente:
 
 1. **`localStorage` experimental do Node conflita com o do jsdom.** O Node 22+ tem um global `localStorage` próprio (atrás da flag `--localstorage-file`) que sobrepõe o do jsdom. Por isso os scripts `test`/`test:watch` rodam com `NODE_OPTIONS=--no-experimental-webstorage` (via `cross-env`, no `package.json`).
 2. **jsdom não valida corretamente `input[type=file][required]`.** `.files` é preenchido normalmente por `userEvent.upload`, mas `.validity.valid` continua `false`, bloqueando o submit nativo do form silenciosamente (sem erro visível). Onde isso ocorre (ex: `CadastroArvore.test.jsx`), o teste dispara `fireEvent.submit(form)` diretamente em vez de clicar no botão, contornando a validação nativa do jsdom.
+3. **`react-leaflet` não roda de verdade no jsdom** (sem tiles reais, sem `getBoundingClientRect`). Qualquer teste que renderiza `MapaArvore`, `PainelMapa` ou `MapaTodasArvores` (direta ou indiretamente, como `DetalheArvore.test.jsx` e `TodasArvores.test.jsx`) mocka `react-leaflet` inteiro via `vi.mock` — `MapContainer`/`TileLayer`/`Marker`/`Popup` viram `<div>`s com os props relevantes em atributos `data-*`, e `useMap()` retorna um objeto com métodos `vi.fn()`. Os testes verificam que os componentes recebem as coordenadas certas, não a renderização real do Leaflet.
+4. **`navigator.geolocation` não existe no jsdom por padrão.** `CadastroArvore.test.jsx` define `navigator.geolocation = { getCurrentPosition: vi.fn(...) }` num `beforeEach` (sucesso por padrão, pra não afetar os testes que não têm relação com localização) e sobrescreve esse mock nos testes específicos de geolocalização pra simular falha/negação e o fluxo de novo pedido.
 
 ### Estrutura de testes
 
@@ -59,7 +63,8 @@ frontend/tests/
 ├── components/   # Navbar, TreeCard, ProtectedRoute, Loading, FileInput, Timeline, Lightbox,
 │                 # IconButton, GaleriaFotos, FormularioEnviarFoto, CarrosselArvores,
 │                 # PainelDireito, PostCard, FormularioPost, PainelHistorico,
-│                 # CampoDataOpcional, CamposArvoreExtras, FormularioAcompanhamento
+│                 # CampoDataOpcional, CamposArvoreExtras, FormularioAcompanhamento,
+│                 # MapaArvore, PainelMapa, MapaTodasArvores
 ├── context/      # AuthContext
 ├── services/     # api.js (interceptor)
 └── pages/        # Home, TodasArvores, Login, DetalheArvore, Perfil, CadastroArvore,

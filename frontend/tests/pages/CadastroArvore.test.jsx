@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -9,6 +9,17 @@ import api from "../../src/services/api";
 vi.mock("../../src/services/api", () => ({
   default: { get: vi.fn(), post: vi.fn() },
 }));
+
+// Por padrão a geolocalização "funciona" em todos os testes, pra não afetar
+// os que não têm relação com localização — os testes específicos de
+// geolocalização sobrescrevem esse mock com falha/sucesso conforme o caso.
+beforeEach(() => {
+  navigator.geolocation = {
+    getCurrentPosition: vi.fn((sucesso) => {
+      sucesso({ coords: { latitude: -18.5, longitude: -53.6 } });
+    }),
+  };
+});
 
 function renderCadastro() {
   return render(
@@ -196,5 +207,104 @@ describe("CadastroArvore - modo editar", () => {
     const [url, formData] = api.post.mock.calls[0];
     expect(url).toBe("/api/arvore/7/editar");
     expect(formData.get("nome_crianca")).toBe("Maria Clara");
+  });
+
+  it("nunca chama geolocalização e reenvia a localização já salva", async () => {
+    api.post.mockResolvedValueOnce({ data: { mensagem: "ok" } });
+
+    renderEdicao();
+    fireEvent.submit(document.querySelector("form"));
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore")).toBeInTheDocument(),
+    );
+
+    expect(navigator.geolocation.getCurrentPosition).not.toHaveBeenCalled();
+  });
+});
+
+describe("CadastroArvore - geolocalização", () => {
+  it("envia a localização obtida automaticamente, sem mostrar modal", async () => {
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 42 } } });
+
+    renderCadastro();
+    await preencherFormulario();
+    submeterFormulario();
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore nova")).toBeInTheDocument(),
+    );
+
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("latitude")).toBe("-18.5");
+    expect(formData.get("longitude")).toBe("-53.6");
+    expect(
+      screen.queryByText("Localização não encontrada"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra o modal quando a geolocalização falha, e Confirmar envia sem localização", async () => {
+    navigator.geolocation.getCurrentPosition = vi.fn((_sucesso, erro) =>
+      erro(new Error("Permissão negada")),
+    );
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 42 } } });
+
+    renderCadastro();
+    await preencherFormulario();
+    submeterFormulario();
+
+    expect(
+      await screen.findByText("Localização não encontrada"),
+    ).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore nova")).toBeInTheDocument(),
+    );
+
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("latitude")).toBeNull();
+    expect(formData.get("longitude")).toBeNull();
+  });
+
+  it("'Inserir localização' busca de novo sem enviar, e permite completar o cadastro depois", async () => {
+    navigator.geolocation.getCurrentPosition = vi
+      .fn()
+      .mockImplementationOnce((_sucesso, erro) => erro(new Error("negada")))
+      .mockImplementation((sucesso) =>
+        sucesso({ coords: { latitude: -18.5, longitude: -53.6 } }),
+      );
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 42 } } });
+
+    renderCadastro();
+    await preencherFormulario();
+    submeterFormulario();
+
+    expect(
+      await screen.findByText("Localização não encontrada"),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Inserir localização" }),
+    );
+
+    expect(
+      screen.queryByText("Localização não encontrada"),
+    ).not.toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+
+    submeterFormulario();
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore nova")).toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByText("Localização não encontrada"),
+    ).not.toBeInTheDocument();
+
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("latitude")).toBe("-18.5");
   });
 });

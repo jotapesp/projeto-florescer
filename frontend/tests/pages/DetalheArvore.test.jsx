@@ -11,6 +11,13 @@ vi.mock("../../src/services/api", () => ({
   default: { get: vi.fn(), post: vi.fn() },
 }));
 
+vi.mock("react-leaflet", () => ({
+  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
+  TileLayer: () => <div data-testid="tile-layer" />,
+  Marker: ({ children }) => <div data-testid="marker">{children}</div>,
+  useMap: () => ({ invalidateSize: vi.fn() }),
+}));
+
 const arvore = {
   id: 1,
   especie: "Ypê Amarelo",
@@ -200,5 +207,41 @@ describe("DetalheArvore", () => {
     expect(
       screen.queryByAltText("QR Code da árvore de Ely Jr."),
     ).not.toBeInTheDocument();
+  });
+
+  it("não mostra o ícone de localização quando a árvore não tem latitude/longitude", async () => {
+    configurarRespostasIniciais([]);
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    expect(
+      screen.queryByRole("button", { name: "Ver localização da árvore" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra o ícone de localização e abre/fecha o mapa quando há latitude/longitude", async () => {
+    configurarRespostasIniciais([], {
+      ...arvore,
+      latitude: -18.5,
+      longitude: -53.6,
+    });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+
+    const botaoLocalizacao = screen.getByRole("button", {
+      name: "Ver localização da árvore",
+    });
+    expect(botaoLocalizacao).toBeInTheDocument();
+
+    await userEvent.click(botaoLocalizacao);
+
+    expect(screen.getByText("Localização da árvore")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+
+    expect(screen.queryByText("Localização da árvore")).not.toBeInTheDocument();
   });
 });

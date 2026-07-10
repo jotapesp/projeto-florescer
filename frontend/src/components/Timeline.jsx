@@ -43,9 +43,9 @@ function BolinhaMarco({ marco, onSelecionar, className = "" }) {
     <button
       onClick={() => onSelecionar(marco)}
       aria-label={`Ver detalhes: ${marco.comentario || formatarData(marco.data)}`}
-      className={`flex h-6 w-6 shrink-0 items-center justify-center ${className}`}
+      className={`group flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center ${className}`}
     >
-      <span className="h-3 w-3 rounded-full bg-forest-600" />
+      <span className="h-3 w-3 rounded-full bg-forest-600 transition group-hover:scale-125 group-hover:ring-4 group-hover:ring-forest-200" />
     </button>
   );
 }

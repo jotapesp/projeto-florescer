@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../services/api";
 import TreeCard from "../components/TreeCard";
 import Loading from "../components/Loading";
+import MapaTodasArvores from "../components/MapaTodasArvores";
 
 export default function TodasArvores() {
   const [arvores, setArvores] = useState([]);
@@ -34,6 +35,12 @@ export default function TodasArvores() {
 
       {erro && !carregando && (
         <p className="text-center text-red-600">{erro}</p>
+      )}
+
+      {!carregando && !erro && (
+        <div className="isolate mx-auto mb-8 h-80 w-full max-w-3xl overflow-hidden rounded-xl border border-forest-200">
+          <MapaTodasArvores arvores={arvores} />
+        </div>
       )}
 
       {!carregando && !erro && arvores.length === 0 && (

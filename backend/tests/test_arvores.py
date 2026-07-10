@@ -158,8 +158,12 @@ def test_cadastrar_arvore_aceita_campos_novos_opcionais(client, fake_supabase, f
     assert payload_inserido["nome_cientifico"] == "Handroanthus albus"
     assert payload_inserido["turma"] == "Pré I A - matutino"
     assert payload_inserido["local_destino"] == "Praça Central"
-    assert str(payload_inserido["data_semeadura"]) == "2026-05-01"
-    assert str(payload_inserido["data_plantio"]) == "2026-09-15"
+    # comparação direta (não via str()): pega regressão se a data virar um
+    # objeto date bruto de novo, que passaria despercebido com str(x) == ...
+    # (str(date(...)) também produz "2026-05-01") mas quebra a serialização
+    # JSON de verdade contra o Supabase.
+    assert payload_inserido["data_semeadura"] == "2026-05-01"
+    assert payload_inserido["data_plantio"] == "2026-09-15"
     assert payload_inserido["latitude"] == -20.123456
     assert payload_inserido["longitude"] == -52.123456
 
@@ -365,8 +369,48 @@ def test_editar_arvore_sucesso_pelo_dono(client, fake_supabase):
     assert "realizada" in res.json()["mensagem"]
 
     payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
-    assert str(payload_edicao["data_plantio"]) == "2026-09-10"
+    assert payload_edicao["data_plantio"] == "2026-09-10"
     fake_supabase.table("arvores").eq.assert_any_call("id", 40)
+
+
+def test_editar_arvore_com_semeadura_plantio_e_local_destino_juntos(client, fake_supabase):
+    """Regressão: uma edição anterior trocou a condição de data_plantio por
+    data_semeadura e duplicou a chave data_plantio no dict (a segunda
+    ocorrência, sem .isoformat(), sobrescrevia a primeira), além de ter
+    apagado "local_destino" do payload sem querer. Este teste manda os três
+    juntos pra garantir que nenhum dos três se perca ou volte cru."""
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [
+            {
+                "id": 41,
+                "cadastrado_por": "user-abc",
+                "url_foto_inicial": "https://fake.supabase.co/foto-antiga.jpg",
+            }
+        ],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/arvore/41/editar",
+        data={
+            "especie": "Ypê Amarelo",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "local_destino": "Espaço urbano",
+            "data_semeadura": "2026-05-01",
+            "data_plantio": "2026-09-10",
+        },
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+
+    payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_edicao["local_destino"] == "Espaço urbano"
+    assert payload_edicao["data_semeadura"] == "2026-05-01"
+    assert payload_edicao["data_plantio"] == "2026-09-10"
 
 
 def test_editar_arvore_sucesso_por_admin_que_nao_cadastrou(client, fake_supabase):
@@ -576,6 +620,30 @@ def test_historico_post_sucesso(client, fake_supabase, foto_teste):
     assert payload_inserido["etapa"] == "estufa"
     assert payload_inserido["altura_cm"] == 40.5
     assert payload_inserido["registrado_por"] == "user-abc"
+
+
+def test_historico_post_com_data_evento_serializa_como_string(client, fake_supabase):
+    """Regressão: data_evento chegava como objeto date puro no dict passado
+    pro Supabase, e quebrava a serialização JSON de verdade contra o banco
+    com 'Object of type date is not JSON serializable' (mascarado nos testes
+    porque o Supabase é mockado)."""
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 6, "arvore_id": 1, "comentario": "Semeadura retroativa"}],
+    )
+
+    res = client.post(
+        "/api/arvore/1/historico",
+        data={"etapa": "semeadura", "data_evento": "2026-01-15"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+
+    payload_inserido = fake_supabase.table("historico_arvore").insert.call_args.args[0]
+    assert payload_inserido["data_evento"] == "2026-01-15"
+    assert isinstance(payload_inserido["data_evento"], str)
 
 
 def test_historico_post_etapa_e_obrigatoria_retorna_422(client, fake_supabase):
