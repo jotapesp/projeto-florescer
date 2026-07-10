@@ -83,7 +83,19 @@ export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
           <h3 className="text-lg font-semibold text-forest-900">
             {post.titulo || "Sem título"}
           </h3>
-          <p className="mt-1 whitespace-pre-line text-forest-800">{post.texto}</p>
+          <div className="mt-1 space-y-2">
+            {post.texto
+              .split("\n")
+              .filter((linha) => linha.trim() !== "")
+              .map((linha, index) => (
+                <p
+                  key={index}
+                  className="indent-[4ch] text-justify text-forest-800"
+                >
+                  {linha}
+                </p>
+              ))}
+          </div>
         </div>
 
         {isAdmin && (

@@ -110,6 +110,29 @@ describe("PostCard", () => {
     expect(onApagar).toHaveBeenCalled();
   });
 
+  it("quebra o texto em um parágrafo justificado por linha, ignorando linhas em branco", async () => {
+    configurarApi();
+
+    render(
+      <PostCard
+        post={{
+          ...post,
+          texto: "Primeiro parágrafo.\n\nSegundo parágrafo.\nTerceiro parágrafo.",
+        }}
+        isAdmin={false}
+      />,
+    );
+
+    const primeiro = screen.getByText("Primeiro parágrafo.");
+    const segundo = screen.getByText("Segundo parágrafo.");
+    const terceiro = screen.getByText("Terceiro parágrafo.");
+
+    expect(primeiro.tagName).toBe("P");
+    expect(segundo.tagName).toBe("P");
+    expect(terceiro.tagName).toBe("P");
+    expect(primeiro).toHaveClass("text-justify", "indent-[4ch]");
+  });
+
   it("abre o lightbox ao clicar numa imagem", async () => {
     configurarApi({ imagens: [{ id: 1, img_url: "https://x/1.jpg" }] });
 
