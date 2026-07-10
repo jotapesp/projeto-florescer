@@ -277,6 +277,7 @@ async def adicionar_historico(
     foto: UploadFile = File(None),
     x_usuario_id: str = Header(..., description="ID do usuário logado que está adicionando a foto"),
     altura: float = Form(None),
+    data_evento: date = Form(None)
 ):
     try:
         url_foto = None
@@ -299,7 +300,8 @@ async def adicionar_historico(
             "comentario": comentario,
             "altura_cm": altura,
             "registrado_por": x_usuario_id,
-            "etapa": etapa
+            "etapa": etapa,
+            "data_evento": data_evento
         }
 
         banco_response = supabase.table("historico_arvore").insert(dados_insercao).execute()
