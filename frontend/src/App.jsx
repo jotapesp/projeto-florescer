@@ -7,6 +7,7 @@ import DetalheArvore from "./pages/DetalheArvore";
 import Login from "./pages/Login";
 import Perfil from "./pages/Perfil";
 import CadastroArvore from "./pages/CadastroArvore";
+import EditarArvore from "./pages/EditarArvore";
 import SobreProjeto from "./pages/SobreProjeto";
 
 function App() {
@@ -33,6 +34,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <CadastroArvore />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/arvore/:id/editar"
+            element={
+              <ProtectedRoute>
+                <EditarArvore />
               </ProtectedRoute>
             }
           />

@@ -3,9 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import Loading from "../components/Loading";
-import FileInput from "../components/FileInput";
 import Timeline from "../components/Timeline";
 import Lightbox from "../components/Lightbox";
+import FormularioAcompanhamento from "../components/FormularioAcompanhamento";
 
 function IconeQrcode() {
   return (
@@ -40,7 +40,7 @@ function IconeQrcode() {
 
 export default function DetalheArvore() {
   const { id } = useParams();
-  const { isAutenticado } = useAuth();
+  const { usuario, isAutenticado, isAdmin } = useAuth();
 
   const [arvore, setArvore] = useState(null);
   const [historico, setHistorico] = useState([]);
@@ -48,11 +48,6 @@ export default function DetalheArvore() {
   const [erro, setErro] = useState(null);
 
   const [mostrarForm, setMostrarForm] = useState(false);
-  const [comentario, setComentario] = useState("");
-  const [foto, setFoto] = useState(null);
-  const [enviando, setEnviando] = useState(false);
-  const [erroUpload, setErroUpload] = useState(null);
-
   const [mostrarQrcode, setMostrarQrcode] = useState(false);
 
   async function carregarDados() {
@@ -74,37 +69,6 @@ export default function DetalheArvore() {
     carregarDados();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
-
-  async function handleUpload(event) {
-    event.preventDefault();
-    if (!foto) {
-      setErroUpload("Selecione uma foto para enviar.");
-      return;
-    }
-
-    setEnviando(true);
-    setErroUpload(null);
-
-    const formData = new FormData();
-    formData.append("foto", foto);
-    if (comentario) formData.append("comentario", comentario);
-
-    try {
-      await api.post(`/api/arvore/${id}/historico`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      setComentario("");
-      setFoto(null);
-      setMostrarForm(false);
-      await carregarDados();
-    } catch (err) {
-      setErroUpload(
-        err.response?.data?.detail ?? "Não foi possível enviar a foto agora.",
-      );
-    } finally {
-      setEnviando(false);
-    }
-  }
 
   if (carregando) return <Loading texto="Carregando árvore..." />;
 
@@ -164,16 +128,42 @@ export default function DetalheArvore() {
           </p>
         </div>
 
-        {arvore.url_qrcode && (
-          <button
-            onClick={() => setMostrarQrcode(true)}
-            title="Ver QR Code da árvore"
-            aria-label="Ver QR Code da árvore"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-forest-600 transition hover:bg-forest-100 hover:text-forest-800"
-          >
-            <IconeQrcode />
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {(usuario?.id === arvore.cadastrado_por || isAdmin) && (
+            <Link
+              to={`/arvore/${id}/editar`}
+              title="Editar árvore"
+              aria-label="Editar árvore"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-forest-600 transition hover:bg-forest-100 hover:text-forest-800"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="h-5 w-5"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="m16.5 3.5 4 4L7 21H3v-4L16.5 3.5Z"
+                />
+              </svg>
+            </Link>
+          )}
+
+          {arvore.url_qrcode && (
+            <button
+              onClick={() => setMostrarQrcode(true)}
+              title="Ver QR Code da árvore"
+              aria-label="Ver QR Code da árvore"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-forest-600 transition hover:bg-forest-100 hover:text-forest-800"
+            >
+              <IconeQrcode />
+            </button>
+          )}
+        </div>
       </div>
 
       {mostrarQrcode && (
@@ -209,49 +199,14 @@ export default function DetalheArvore() {
               </svg>
             </button>
           ) : (
-            <form
-              onSubmit={handleUpload}
-              className="flex flex-col gap-3 rounded-xl border border-forest-200 bg-forest-50 p-4"
-            >
-              <FileInput
-                id="foto-historico"
-                label="Foto"
-                value={foto}
-                onChange={setFoto}
-              />
-
-              <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
-                Comentário (opcional)
-                <textarea
-                  value={comentario}
-                  onChange={(e) => setComentario(e.target.value)}
-                  rows={2}
-                  className="rounded-lg border border-forest-200 px-3 py-2 outline-none focus:border-forest-500 focus:ring-2 focus:ring-forest-200"
-                  placeholder="Ex: a muda já está com 40cm e primeiras folhas"
-                />
-              </label>
-
-              {erroUpload && (
-                <p className="text-sm text-red-600">{erroUpload}</p>
-              )}
-
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  disabled={enviando}
-                  className="rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600 disabled:opacity-60"
-                >
-                  {enviando ? "Enviando..." : "Enviar foto"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMostrarForm(false)}
-                  className="rounded-lg border border-forest-300 px-4 py-2 font-semibold text-forest-700 transition hover:bg-forest-100"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </form>
+            <FormularioAcompanhamento
+              arvoreId={id}
+              onSucesso={async () => {
+                setMostrarForm(false);
+                await carregarDados();
+              }}
+              onCancelar={() => setMostrarForm(false)}
+            />
           )}
         </div>
       )}

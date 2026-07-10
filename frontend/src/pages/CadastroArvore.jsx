@@ -2,45 +2,85 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import FileInput from "../components/FileInput";
+import CamposArvoreExtras from "../components/CamposArvoreExtras";
 
-export default function CadastroArvore() {
-  const [especie, setEspecie] = useState("");
-  const [nomeCrianca, setNomeCrianca] = useState("");
-  const [escola, setEscola] = useState("");
-  const [comunidade, setComunidade] = useState("");
+export default function CadastroArvore({
+  modo = "criar",
+  arvoreInicial = null,
+  arvoreId = null,
+}) {
+  const [especie, setEspecie] = useState(arvoreInicial?.especie ?? "");
+  const [nomeCrianca, setNomeCrianca] = useState(
+    arvoreInicial?.nome_crianca ?? "",
+  );
+  const [escola, setEscola] = useState(arvoreInicial?.escola ?? "");
+  const [comunidade, setComunidade] = useState(arvoreInicial?.comunidade ?? "");
   const [foto, setFoto] = useState(null);
+
+  const [extras, setExtras] = useState({
+    nome_cientifico: arvoreInicial?.nome_cientifico ?? "",
+    turma: arvoreInicial?.turma ?? "",
+    local_destino: arvoreInicial?.local_destino ?? "",
+    data_semeadura: arvoreInicial?.data_semeadura?.slice(0, 10) ?? "",
+    data_plantio: arvoreInicial?.data_plantio?.slice(0, 10) ?? "",
+  });
+
+  function handleExtraChange(campo, valor) {
+    setExtras((atual) => ({ ...atual, [campo]: valor }));
+  }
 
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState(null);
 
   const navigate = useNavigate();
 
+  const fotoAtualExiste = modo === "editar" && Boolean(arvoreInicial?.url_foto_inicial);
+
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!foto) {
-      setErro("Selecione a foto do dia do plantio.");
+    setErro(null);
+
+    const temFotoFinal = Boolean(foto) || fotoAtualExiste;
+    if (!temFotoFinal && !extras.data_semeadura && !extras.data_plantio) {
+      setErro(
+        "Informe pelo menos uma foto, uma data de semeadura ou uma data de plantio.",
+      );
       return;
     }
 
     setEnviando(true);
-    setErro(null);
 
     const formData = new FormData();
     formData.append("especie", especie);
     formData.append("nome_crianca", nomeCrianca);
     formData.append("escola", escola);
     if (comunidade) formData.append("comunidade", comunidade);
-    formData.append("foto", foto);
+    if (foto) formData.append("foto", foto);
+    if (extras.nome_cientifico) formData.append("nome_cientifico", extras.nome_cientifico);
+    if (extras.turma) formData.append("turma", extras.turma);
+    if (extras.local_destino) formData.append("local_destino", extras.local_destino);
+    if (extras.data_semeadura) formData.append("data_semeadura", extras.data_semeadura);
+    if (extras.data_plantio) formData.append("data_plantio", extras.data_plantio);
 
     try {
-      const res = await api.post("/api/arvores", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      const novaArvoreId = res.data.dados?.id;
-      navigate(novaArvoreId ? `/arvore/${novaArvoreId}` : "/perfil");
+      if (modo === "editar") {
+        await api.post(`/api/arvore/${arvoreId}/editar`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        navigate(`/arvore/${arvoreId}`);
+      } else {
+        const res = await api.post("/api/arvores", formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        const novaArvoreId = res.data.dados?.id;
+        navigate(novaArvoreId ? `/arvore/${novaArvoreId}` : "/perfil");
+      }
     } catch (err) {
       setErro(
-        err.response?.data?.detail ?? "Não foi possível cadastrar a árvore.",
+        err.response?.data?.detail ??
+          (modo === "editar"
+            ? "Não foi possível salvar as alterações."
+            : "Não foi possível cadastrar a árvore."),
       );
     } finally {
       setEnviando(false);
@@ -50,10 +90,12 @@ export default function CadastroArvore() {
   return (
     <div className="mx-auto max-w-lg px-4 py-10">
       <h1 className="mb-1 text-2xl font-bold text-forest-900">
-        Cadastrar árvore
+        {modo === "editar" ? "Editar árvore" : "Cadastrar árvore"}
       </h1>
       <p className="mb-8 text-forest-600">
-        Registre uma nova árvore plantada e sua criança guardiã.
+        {modo === "editar"
+          ? "Atualize os dados desta árvore."
+          : "Registre uma nova árvore plantada e sua criança guardiã."}
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -96,13 +138,30 @@ export default function CadastroArvore() {
           />
         </label>
 
+        {fotoAtualExiste && (
+          <div className="flex flex-col gap-1 text-sm font-medium text-forest-800">
+            Foto atual
+            <img
+              src={arvoreInicial.url_foto_inicial}
+              alt="Foto atual da árvore"
+              className="h-32 w-32 rounded-lg object-cover"
+            />
+          </div>
+        )}
+
         <FileInput
           id="foto-plantio"
-          label="Foto do dia do plantio"
+          label={modo === "editar" ? "Trocar foto (opcional)" : "Foto (opcional)"}
           value={foto}
           onChange={setFoto}
-          required
         />
+
+        <div className="mt-2 flex flex-col gap-4 border-t border-forest-200 pt-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-forest-500">
+            Informações adicionais
+          </h2>
+          <CamposArvoreExtras valores={extras} onChange={handleExtraChange} />
+        </div>
 
         {erro && <p className="text-sm text-red-600">{erro}</p>}
 
@@ -111,7 +170,11 @@ export default function CadastroArvore() {
           disabled={enviando}
           className="mt-2 rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600 disabled:opacity-60"
         >
-          {enviando ? "Cadastrando..." : "Cadastrar árvore"}
+          {enviando
+            ? "Salvando..."
+            : modo === "editar"
+              ? "Salvar alterações"
+              : "Cadastrar árvore"}
         </button>
       </form>
     </div>

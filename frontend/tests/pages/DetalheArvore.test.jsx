@@ -142,6 +142,7 @@ describe("DetalheArvore", () => {
       screen.getByRole("button", { name: "Adicionar foto de acompanhamento" }),
     );
 
+    await userEvent.selectOptions(screen.getByLabelText("Etapa"), "estufa");
     const arquivo = new File(["foto"], "foto.jpg", { type: "image/jpeg" });
     const inputArquivo = document.querySelector('input[type="file"]');
     await userEvent.upload(inputArquivo, arquivo);
@@ -149,7 +150,7 @@ describe("DetalheArvore", () => {
       screen.getByPlaceholderText(/já está com 40cm/),
       "Cresceu bastante",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Enviar foto" }));
+    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(

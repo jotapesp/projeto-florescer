@@ -1,6 +1,6 @@
 # Testes
 
-**242 testes automatizados** no total — 110 no backend (pytest), 132 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
+**265 testes automatizados** no total — 110 no backend (pytest), 155 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
 
 ## Backend — `backend/tests/` (pytest)
 
@@ -58,10 +58,12 @@ frontend/tests/
 ├── test-utils.jsx
 ├── components/   # Navbar, TreeCard, ProtectedRoute, Loading, FileInput, Timeline, Lightbox,
 │                 # IconButton, GaleriaFotos, FormularioEnviarFoto, CarrosselArvores,
-│                 # PainelDireito, PostCard, FormularioPost
+│                 # PainelDireito, PostCard, FormularioPost, PainelHistorico,
+│                 # CampoDataOpcional, CamposArvoreExtras, FormularioAcompanhamento
 ├── context/      # AuthContext
 ├── services/     # api.js (interceptor)
-└── pages/        # Home, TodasArvores, Login, DetalheArvore, Perfil, CadastroArvore, SobreProjeto
+└── pages/        # Home, TodasArvores, Login, DetalheArvore, Perfil, CadastroArvore,
+                  # EditarArvore, SobreProjeto
 ```
 
 ## O que não é coberto

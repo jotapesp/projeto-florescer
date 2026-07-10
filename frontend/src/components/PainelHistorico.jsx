@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import PainelEvento, { CampoInfo } from "./PainelEvento";
-
-const ETAPA_LABEL = {
-  semeadura: "Semeadura",
-  germinacao: "Germinação",
-  estufa: "Na estufa",
-  plantio: "Plantio",
-  pos_plantio: "Pós-plantio",
-};
+import { ETAPA_LABEL } from "../constants/etapas";
 
 function formatarData(data) {
   return data ? new Date(data).toLocaleDateString("pt-BR") : null;
