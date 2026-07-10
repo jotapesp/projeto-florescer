@@ -3,7 +3,9 @@ import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import FileInput from "../components/FileInput";
 import CamposArvoreExtras from "../components/CamposArvoreExtras";
+import PainelLocalizacaoManual from "../components/PainelLocalizacaoManual";
 import { obterLocalizacaoAtual } from "../utils/geolocalizacao";
+import { FIGUEIRAO } from "../constants/localizacaoPadrao";
 
 export default function CadastroArvore({
   modo = "criar",
@@ -22,6 +24,7 @@ export default function CadastroArvore({
   const [longitude, setLongitude] = useState(arvoreInicial?.longitude ?? null);
   const [mostrarModalLocalizacao, setMostrarModalLocalizacao] = useState(false);
   const [buscandoLocalizacao, setBuscandoLocalizacao] = useState(false);
+  const [mostrarMapaManual, setMostrarMapaManual] = useState(false);
 
   useEffect(() => {
     if (modo !== "criar") return;
@@ -214,6 +217,14 @@ export default function CadastroArvore({
         )}
 
         <button
+          type="button"
+          onClick={() => setMostrarMapaManual(true)}
+          className="self-start text-sm font-semibold text-forest-700 underline"
+        >
+          Informar localização manualmente
+        </button>
+
+        <button
           type="submit"
           disabled={enviando}
           className="mt-2 rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600 disabled:opacity-60"
@@ -260,6 +271,20 @@ export default function CadastroArvore({
             </div>
           </div>
         </div>
+      )}
+
+      {mostrarMapaManual && (
+        <PainelLocalizacaoManual
+          latitudeInicial={latitude ?? FIGUEIRAO[0]}
+          longitudeInicial={longitude ?? FIGUEIRAO[1]}
+          zoomInicial={latitude != null ? 15 : 12}
+          onConfirmar={(lat, lng) => {
+            setLatitude(lat);
+            setLongitude(lng);
+            setMostrarMapaManual(false);
+          }}
+          onCancelar={() => setMostrarMapaManual(false)}
+        />
       )}
     </div>
   );

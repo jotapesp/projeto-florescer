@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import MapaTodasArvores from "../../src/components/MapaTodasArvores";
+import { FIGUEIRAO } from "../../src/constants/localizacaoPadrao";
 import { renderComProvedores } from "../test-utils";
 
 vi.mock("react-leaflet", () => ({
@@ -26,8 +27,6 @@ vi.mock("react-leaflet", () => ({
   Popup: ({ children }) => <div data-testid="popup">{children}</div>,
   useMap: () => ({ setView: vi.fn(), fitBounds: vi.fn() }),
 }));
-
-const FIGUEIRAO = [-18.678720615902467, -53.63795031306708];
 
 describe("MapaTodasArvores", () => {
   it("mostra um pino não clicável em Figueirão quando nenhuma árvore tem localização", () => {

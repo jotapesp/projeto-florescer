@@ -10,6 +10,26 @@ vi.mock("../../src/services/api", () => ({
   default: { get: vi.fn(), post: vi.fn() },
 }));
 
+vi.mock("react-leaflet", () => ({
+  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
+  TileLayer: () => <div data-testid="tile-layer" />,
+  Marker: ({ children, eventHandlers }) => (
+    <div data-testid="marker">
+      <button
+        onClick={() =>
+          eventHandlers.dragend({
+            target: { getLatLng: () => ({ lat: -19, lng: -54 }) },
+          })
+        }
+      >
+        simular-drag
+      </button>
+      {children}
+    </div>
+  ),
+  useMap: () => ({ invalidateSize: vi.fn() }),
+}));
+
 // Por padrão a geolocalização "funciona" em todos os testes, pra não afetar
 // os que não têm relação com localização — os testes específicos de
 // geolocalização sobrescrevem esse mock com falha/sucesso conforme o caso.
@@ -221,6 +241,43 @@ describe("CadastroArvore - modo editar", () => {
 
     expect(navigator.geolocation.getCurrentPosition).not.toHaveBeenCalled();
   });
+
+  it("permite informar localização manualmente e salva sem bloquear quando não usada", async () => {
+    api.post.mockResolvedValueOnce({ data: { mensagem: "ok" } });
+
+    renderEdicao();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Informar localização manualmente" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    fireEvent.submit(document.querySelector("form"));
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore")).toBeInTheDocument(),
+    );
+
+    // arvoreExistente não tem latitude/longitude: o painel manual deve ter
+    // caído no fallback de Figueirão.
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("latitude")).toBe("-18.678720615902467");
+    expect(formData.get("longitude")).toBe("-53.63795031306708");
+  });
+
+  it("salvar sem nunca abrir o painel manual funciona normalmente (localização continua opcional)", async () => {
+    api.post.mockResolvedValueOnce({ data: { mensagem: "ok" } });
+
+    renderEdicao();
+    fireEvent.submit(document.querySelector("form"));
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore")).toBeInTheDocument(),
+    );
+
+    expect(
+      screen.queryByText("Localização não encontrada"),
+    ).not.toBeInTheDocument();
+  });
 });
 
 describe("CadastroArvore - geolocalização", () => {
@@ -306,5 +363,58 @@ describe("CadastroArvore - geolocalização", () => {
 
     const [, formData] = api.post.mock.calls[0];
     expect(formData.get("latitude")).toBe("-18.5");
+  });
+
+  it("permite sobrescrever a localização automática pelo painel manual", async () => {
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 42 } } });
+
+    renderCadastro();
+    await preencherFormulario();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Informar localização manualmente" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "simular-drag" }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    submeterFormulario();
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore nova")).toBeInTheDocument(),
+    );
+
+    // a geolocalização automática já tinha dado -18.5/-53.6; o arrasto no
+    // painel manual (mock simula -19/-54) deve sobrescrever esse valor.
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("latitude")).toBe("-19");
+    expect(formData.get("longitude")).toBe("-54");
+  });
+
+  it("painel manual cai no fallback de Figueirão quando a geolocalização falhou, evitando o modal de bloqueio", async () => {
+    navigator.geolocation.getCurrentPosition = vi.fn((_sucesso, erro) =>
+      erro(new Error("Permissão negada")),
+    );
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 42 } } });
+
+    renderCadastro();
+    await preencherFormulario();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Informar localização manualmente" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    submeterFormulario();
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore nova")).toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByText("Localização não encontrada"),
+    ).not.toBeInTheDocument();
+
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("latitude")).toBe("-18.678720615902467");
+    expect(formData.get("longitude")).toBe("-53.63795031306708");
   });
 });

@@ -1,6 +1,6 @@
 # Testes
 
-**282 testes automatizados** no total — 112 no backend (pytest), 170 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
+**295 testes automatizados** no total — 112 no backend (pytest), 183 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
 
 ## Backend — `backend/tests/` (pytest)
 
@@ -64,7 +64,8 @@ frontend/tests/
 │                 # IconButton, GaleriaFotos, FormularioEnviarFoto, CarrosselArvores,
 │                 # PainelDireito, PostCard, FormularioPost, PainelHistorico,
 │                 # CampoDataOpcional, CamposArvoreExtras, FormularioAcompanhamento,
-│                 # MapaArvore, PainelMapa, MapaTodasArvores
+│                 # MapaArvore, PainelMapa, MapaTodasArvores, MapaLocalizacaoManual,
+│                 # PainelLocalizacaoManual
 ├── context/      # AuthContext
 ├── services/     # api.js (interceptor)
 └── pages/        # Home, TodasArvores, Login, DetalheArvore, Perfil, CadastroArvore,

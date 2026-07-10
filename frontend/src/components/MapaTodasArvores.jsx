@@ -2,8 +2,7 @@ import { useEffect } from "react";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import { Link } from "react-router-dom";
 import iconeLocalizacao from "../utils/iconeLocalizacao";
-
-const FIGUEIRAO = [-18.678720615902467, -53.63795031306708];
+import { FIGUEIRAO } from "../constants/localizacaoPadrao";
 
 function AjustarVisao({ pontos }) {
   const map = useMap();
