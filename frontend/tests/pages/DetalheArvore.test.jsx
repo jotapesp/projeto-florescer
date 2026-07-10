@@ -21,10 +21,10 @@ const arvore = {
   data_plantio: "2026-07-07T12:00:00",
 };
 
-function configurarRespostasIniciais(historico = []) {
+function configurarRespostasIniciais(historico = [], arvoreCustom = arvore) {
   api.get.mockImplementation((url) => {
     if (url === "/api/arvore/1") {
-      return Promise.resolve({ data: { arvore: [arvore] } });
+      return Promise.resolve({ data: { arvore: [arvoreCustom] } });
     }
     if (url === "/api/arvore/1/historico") {
       return Promise.resolve({ data: { historico } });
@@ -76,6 +76,45 @@ describe("DetalheArvore", () => {
     );
     expect(
       screen.queryByText("Ainda não há fotos de acompanhamento para esta árvore."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("não mostra o ícone de QR Code quando a árvore não tem url_qrcode", async () => {
+    configurarRespostasIniciais([]);
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    expect(
+      screen.queryByRole("button", { name: "Ver QR Code da árvore" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra o ícone de QR Code e abre/fecha o lightbox com a imagem", async () => {
+    configurarRespostasIniciais([], {
+      ...arvore,
+      url_qrcode: "https://exemplo.com/qrcode.jpg",
+    });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+
+    const botaoQrcode = screen.getByRole("button", {
+      name: "Ver QR Code da árvore",
+    });
+    expect(botaoQrcode).toBeInTheDocument();
+
+    await userEvent.click(botaoQrcode);
+
+    expect(
+      screen.getByAltText("QR Code da árvore de Ely Jr."),
+    ).toHaveAttribute("src", "https://exemplo.com/qrcode.jpg");
+
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+
+    expect(
+      screen.queryByAltText("QR Code da árvore de Ely Jr."),
     ).not.toBeInTheDocument();
   });
 

@@ -1,7 +1,9 @@
 import uuid
+import os
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from app.utils.image_helper import compress_image
+from app.utils.qrcode_helper import generate_qrcode
 from app.database import supabase, novo_client_autenticacao
 from app.schemas.users import NovoUsuarioSchema, LoginSchema
 from app.schemas.blog import PostSchema, EditarPostSchema
@@ -33,6 +35,7 @@ async def cadastrar_arvore(
     foto: UploadFile = File(...),
     x_usuario_id: str = Header(None, description="ID do usuário logado que está cadastrando a árvore")
 ):
+    BASE_URL = os.getenv("FRONTEND_URL")
     try:
         foto_original_bytes = await foto.read()
         tamanho_original = len(foto_original_bytes) / 1024
@@ -61,6 +64,30 @@ async def cadastrar_arvore(
 
         banco_response = supabase.table("arvores").insert(dados_insercao).execute()
 
+        arvore_id = banco_response.data[0]["id"]
+        full_url = f"{BASE_URL}/arvore/{arvore_id}"
+
+        nome_arquivo_qr = ""
+        url_qr = ""
+        try:
+            qr_bytes = generate_qrcode(full_url)
+            nome_arquivo_qr = f"{arvore_id}_qrcode_{uuid.uuid4()}.{extensao}"
+            storage_response = supabase.storage.from_("qrcodes").upload(
+                path=nome_arquivo_qr,
+                file=qr_bytes,
+                file_options={"content-type": "image/jpeg"}
+            )
+
+            url_qr = supabase.storage.from_("qrcodes").get_public_url(nome_arquivo_qr)
+
+            url_qr_insercao = {
+                "url_qrcode": url_qr
+            }
+
+            banco_response = supabase.table("arvores").update(url_qr_insercao).eq("id", arvore_id).execute()
+        except Exception as e:
+            print(f"Erro ao gerar QRCode: {e}")
+
         return {
             "mensagem": "Árvore cadastrada",
             "dados": banco_response.data[0],
@@ -75,6 +102,10 @@ async def cadastrar_arvore(
                 "tamanho_original_kb": round(tamanho_original, 2),
                 "tamanho_comprimido_kb": round(tamanho_final, 2),
                 "reducao_percentual": f"{round((1 - (tamanho_final/tamanho_original))*100, 2)}%"
+            },
+            "qrcode": {
+                "nome_arquivo": nome_arquivo_qr,
+                "url": url_qr
             }
         }
     except Exception as e:

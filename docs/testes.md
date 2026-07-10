@@ -1,6 +1,6 @@
 # Testes
 
-**194 testes automatizados** no total — 85 no backend (pytest), 109 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
+**204 testes automatizados** no total — 93 no backend (pytest), 111 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
 
 ## Backend — `backend/tests/` (pytest)
 
@@ -22,7 +22,7 @@ pytest tests/test_auth.py::test_login_nao_reutiliza_client_administrativo -v   #
 
 **Teste de regressão notável:** `tests/test_auth.py::test_login_nao_reutiliza_client_administrativo` — garante que o login nunca chama `sign_in_with_password` no client administrativo compartilhado (o bug descrito em [`arquitetura.md`](arquitetura.md)).
 
-Arquivos: `test_health.py`, `test_arvores.py`, `test_auth.py`, `test_admin.py`, `test_galeria.py`, `test_blog.py`, `test_schemas.py`, `test_image_helper.py`, `test_database.py`.
+Arquivos: `test_health.py`, `test_arvores.py`, `test_auth.py`, `test_admin.py`, `test_galeria.py`, `test_blog.py`, `test_schemas.py`, `test_image_helper.py`, `test_qrcode_helper.py`, `test_database.py`.
 
 ## Frontend — `frontend/tests/` (Vitest + Testing Library)
 

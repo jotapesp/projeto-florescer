@@ -1,3 +1,6 @@
+from unittest.mock import MagicMock
+
+import app.main as main_module
 from tests.helpers import configurar_tabela, resultado
 
 
@@ -121,6 +124,99 @@ def test_cadastrar_arvore_sem_usuario_grava_cadastrado_por_nulo(
     assert res.status_code == 200
     payload_inserido = fake_supabase.table("arvores").insert.call_args.args[0]
     assert payload_inserido["cadastrado_por"] is None
+
+
+def test_cadastrar_arvore_gera_e_salva_o_qrcode(client, fake_supabase, foto_teste, monkeypatch):
+    monkeypatch.setenv("FRONTEND_URL", "https://florescer.example")
+
+    # get_public_url é a mesma mock pra qualquer bucket (fotos-arvores e
+    # qrcodes) — usamos o valor já fixado por ela no conftest, em vez de um
+    # texto novo, pra não descolar do que a rota realmente vai gravar.
+    url_publica_fake = fake_supabase.storage.get_public_url.return_value
+    configurar_tabela(fake_supabase, "arvores", [{"id": 20, "url_qrcode": url_publica_fake}])
+
+    qrcode_mock = MagicMock(return_value=b"conteudo-fake-do-qrcode")
+    monkeypatch.setattr(main_module, "generate_qrcode", qrcode_mock)
+
+    res = client.post(
+        "/api/arvores",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        files={"foto": ("plantio.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["dados"]["url_qrcode"] == url_publica_fake
+    assert body["qrcode"]["url"] == url_publica_fake
+
+    # o conteúdo do QR precisa ser a URL da página da árvore no FRONTEND,
+    # não a rota da API (regressão: já foi `/api/arvore/{id}` por engano).
+    qrcode_mock.assert_called_once_with("https://florescer.example/arvore/20")
+
+    payload_upload = fake_supabase.storage.upload.call_args.kwargs
+    assert payload_upload["file"] == b"conteudo-fake-do-qrcode"
+
+    payload_update = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_update == {"url_qrcode": url_publica_fake}
+
+
+def test_cadastrar_arvore_com_falha_no_upload_do_qrcode_nao_derruba_o_cadastro(
+    client, fake_supabase, foto_teste, monkeypatch
+):
+    """O upload do QR Code é só um passo extra depois que a árvore já foi
+    inserida com sucesso — se ele falhar (bucket fora do ar, etc.), o
+    cadastro não deve virar erro 500; só fica sem QR Code."""
+    monkeypatch.setenv("FRONTEND_URL", "https://florescer.example")
+    configurar_tabela(fake_supabase, "arvores", [{"id": 21, "especie": "Ypê"}])
+
+    storage_fotos = MagicMock()
+    storage_fotos.get_public_url.return_value = "https://fake.supabase.co/foto.jpg"
+    storage_qrcodes = MagicMock()
+    storage_qrcodes.upload.side_effect = Exception("bucket qrcodes indisponível")
+
+    def resolver_bucket(nome_bucket):
+        return storage_qrcodes if nome_bucket == "qrcodes" else storage_fotos
+
+    fake_supabase.storage.from_.side_effect = resolver_bucket
+
+    res = client.post(
+        "/api/arvores",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        files={"foto": ("plantio.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["dados"]["id"] == 21
+    assert body["qrcode"]["url"] == ""
+    fake_supabase.table("arvores").update.assert_not_called()
+
+
+def test_cadastrar_arvore_com_falha_na_geracao_do_qrcode_nao_derruba_o_cadastro(
+    client, fake_supabase, foto_teste, monkeypatch
+):
+    """Mesma ideia do teste anterior, mas a falha é na própria geração do QR
+    (generate_qrcode), não no upload — cobre os dois pontos onde o QR Code
+    pode dar errado."""
+    monkeypatch.setenv("FRONTEND_URL", "https://florescer.example")
+    configurar_tabela(fake_supabase, "arvores", [{"id": 22, "especie": "Ypê"}])
+    monkeypatch.setattr(
+        main_module, "generate_qrcode", MagicMock(side_effect=Exception("falhou ao gerar"))
+    )
+
+    res = client.post(
+        "/api/arvores",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        files={"foto": ("plantio.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["dados"]["id"] == 22
+    assert body["qrcode"]["url"] == ""
 
 
 def test_cadastrar_arvore_falha_no_upload_retorna_500(client, fake_supabase, foto_teste):
