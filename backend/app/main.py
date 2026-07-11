@@ -423,14 +423,65 @@ async def cadastrar_usuario(
             }
         })
 
+        novo_id = resposta_auth.user.id
+
         if dados.role == "admin":
             supabase_admin.table("perfis").update({"role": "admin"}).eq("id", resposta_auth.user.id).execute()
         
+        avisos = []
+
+        if dados.monitor is not None:
+            try:
+                if dados.monitor.associar_existente_id is not None:
+                    existente = supabase_admin.table("monitores").select("*").eq("id", dados.monitor.associar_existente_id).execute()
+                    if not existente.data:
+                        avisos.append(f"Monitor {dados.monitor.associar_existente_id} não encontrado, vínculo não realizado.")
+                    elif existente.data[0]["user_id"] is not None:
+                        avisos.append(f"Monitor {dados.monitor.associar_existente_id} já tem um usuário vinculado, vínculo não realizado.")
+                    else:
+                        supabase_admin.table("monitores").update({"user_id": novo_id}).eq("id", dados.monitor.associar_existente_id).execute()
+                else:
+                    monitor_resposta = supabase_admin.table("monitores").insert({
+                        "nome": dados.nome,
+                        "cod_identificacao": dados.monitor.cod_identificacao,
+                        "user_id": novo_id,
+                    }).execute()
+                    monitor_id = monitor_resposta.data[0]["id"]
+                    if dados.monitor.arvore_ids:
+                        for arvore_id in dados.monitor.arvore_ids:
+                            supabase_admin.table("arvores").update({"id_monitor": monitor_id}).eq("id", arvore_id).execute()
+            except Exception as e:
+                avisos.append(f"Erro ao vincular monitor: {str(e)}")                    
+
+        if dados.responsavel is not None:
+            try:
+                if dados.responsavel.associar_existente_id is not None:
+                    existente = supabase_admin.table("responsaveis").select("*").eq("id", dados.responsavel.associar_existente_id).execute()
+                    if not existente.data:
+                        avisos.append(f"Responsável {dados.responsavel.associar_existente_id} não encontrado, vínculo não realizado.")
+                    elif existente.data[0]["user_id"] is not None:
+                        avisos.append(f"Responsável {dados.responsavel.associar_existente_id} já tem um usuário vinculado, vínculo não realizado.")
+                    else:
+                        supabase_admin.table("responsaveis").update({"user_id": novo_id}).eq("id", dados.responsavel.associar_existente_id).execute()
+                else:
+                    responsavel_resposta = supabase_admin.table("responsaveis").insert({
+                        "nome": dados.nome,
+                        "cod_identificacao": dados.responsavel.cod_identificacao,
+                        "user_id": novo_id,
+                    }).execute()
+                    responsavel_id = responsavel_resposta.data[0]["id"]
+                    if dados.responsavel.arvore_ids:
+                        for arvore_id in dados.responsavel.arvore_ids:
+                            supabase_admin.table("arvores").update({"id_responsavel_legal": responsavel_id}).eq("id", arvore_id).execute()
+            except Exception as e:
+                avisos.append(f"Erro ao vincular responsável: {str(e)}")
+
         return {
             "mensagem": f"Usuário {dados.email} cadastrado com sucesso!",
-            "id": resposta_auth.user.id
+            "id": novo_id,
+            "avisos": avisos,
         }
-    
+
     except HTTPException as http_err:
         raise http_err
     except Exception as e:

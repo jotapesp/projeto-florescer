@@ -1,6 +1,13 @@
 from types import SimpleNamespace
 
+import pytest
+
 from tests.helpers import configurar_tabela
+
+PAPEIS = [
+    ("monitor", "monitores", "id_monitor"),
+    ("responsavel", "responsaveis", "id_responsavel_legal"),
+]
 
 
 def _configurar_create_user(fake_supabase, novo_id="novo-user-id"):
@@ -178,6 +185,208 @@ def test_cadastrar_usuario_email_invalido_retorna_422(client, fake_supabase):
     )
 
     assert res.status_code == 422
+
+
+@pytest.mark.parametrize("campo,tabela,coluna_arvore", PAPEIS)
+def test_cadastrar_usuario_caminho_a_cria_e_vincula_arvores(
+    client, fake_supabase, campo, tabela, coluna_arvore
+):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-a")
+    configurar_tabela(fake_supabase, tabela, [{"id": 50, "nome": "Ely"}])
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            "nome": "Ely",
+            campo: {"cod_identificacao": "COD-1", "arvore_ids": [10, 11]},
+        },
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["avisos"] == []
+
+    fake_supabase.table(tabela).insert.assert_called_once_with(
+        {"nome": "Ely", "cod_identificacao": "COD-1", "user_id": "novo-a"}
+    )
+    tabela_arvores = fake_supabase.table("arvores")
+    assert tabela_arvores.update.call_count == 2
+    tabela_arvores.update.assert_any_call({coluna_arvore: 50})
+    tabela_arvores.eq.assert_any_call("id", 10)
+    tabela_arvores.eq.assert_any_call("id", 11)
+
+
+@pytest.mark.parametrize("campo,tabela,coluna_arvore", PAPEIS)
+def test_cadastrar_usuario_caminho_b_cria_sem_vincular_arvore(
+    client, fake_supabase, campo, tabela, coluna_arvore
+):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-b")
+    configurar_tabela(fake_supabase, tabela, [{"id": 51, "nome": "Ely"}])
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            "nome": "Ely",
+            campo: {"cod_identificacao": "COD-2"},
+        },
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["avisos"] == []
+    fake_supabase.table(tabela).insert.assert_called_once_with(
+        {"nome": "Ely", "cod_identificacao": "COD-2", "user_id": "novo-b"}
+    )
+    fake_supabase.table("arvores").update.assert_not_called()
+
+
+@pytest.mark.parametrize("campo,tabela,coluna_arvore", PAPEIS)
+def test_cadastrar_usuario_caminho_c_associa_existente_sem_user_id(
+    client, fake_supabase, campo, tabela, coluna_arvore
+):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-c")
+    configurar_tabela(fake_supabase, tabela, [{"id": 7, "nome": "Ana", "user_id": None}])
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            "nome": "Ely",
+            campo: {"associar_existente_id": 7},
+        },
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["avisos"] == []
+    fake_supabase.table(tabela).update.assert_called_once_with({"user_id": "novo-c"})
+    fake_supabase.table(tabela).eq.assert_any_call("id", 7)
+    fake_supabase.table(tabela).insert.assert_not_called()
+
+
+@pytest.mark.parametrize("campo,tabela,coluna_arvore", PAPEIS)
+def test_cadastrar_usuario_caminho_c_id_inexistente_gera_aviso(
+    client, fake_supabase, campo, tabela, coluna_arvore
+):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-d")
+    configurar_tabela(fake_supabase, tabela, [])
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            campo: {"associar_existente_id": 999},
+        },
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["id"] == "novo-d"
+    assert len(body["avisos"]) == 1
+    assert "999" in body["avisos"][0]
+    fake_supabase.table(tabela).update.assert_not_called()
+
+
+@pytest.mark.parametrize("campo,tabela,coluna_arvore", PAPEIS)
+def test_cadastrar_usuario_caminho_c_ja_vinculado_gera_aviso_sem_sobrescrever(
+    client, fake_supabase, campo, tabela, coluna_arvore
+):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-e")
+    configurar_tabela(fake_supabase, tabela, [{"id": 7, "nome": "Ana", "user_id": "outro-user"}])
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            campo: {"associar_existente_id": 7},
+        },
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert len(body["avisos"]) == 1
+    assert "já tem um usuário vinculado" in body["avisos"][0]
+    fake_supabase.table(tabela).update.assert_not_called()
+
+
+@pytest.mark.parametrize("campo,tabela,coluna_arvore", PAPEIS)
+def test_cadastrar_usuario_erro_ao_vincular_nao_derruba_cadastro(
+    client, fake_supabase, campo, tabela, coluna_arvore
+):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-f")
+    fake_supabase.table(tabela).insert.side_effect = Exception("falha no insert")
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            "nome": "Ely",
+            campo: {"cod_identificacao": "X"},
+        },
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["id"] == "novo-f"
+    assert len(body["avisos"]) == 1
+    assert "Erro ao vincular" in body["avisos"][0]
+
+
+def test_cadastrar_usuario_monitor_e_responsavel_juntos(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-g")
+    configurar_tabela(fake_supabase, "monitores", [{"id": 1}])
+    configurar_tabela(fake_supabase, "responsaveis", [{"id": 2}])
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            "nome": "Ely",
+            "monitor": {"cod_identificacao": "M1"},
+            "responsavel": {"cod_identificacao": "R1"},
+        },
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["avisos"] == []
+    fake_supabase.table("monitores").insert.assert_called_once()
+    fake_supabase.table("responsaveis").insert.assert_called_once()
+
+
+def test_cadastrar_usuario_sem_monitor_nem_responsavel_nao_toca_tabelas(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-h")
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={"email": "novo@florescer.com", "password": "senha123"},
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["avisos"] == []
+    fake_supabase.table("monitores").insert.assert_not_called()
+    fake_supabase.table("responsaveis").insert.assert_not_called()
 
 
 def test_listar_usuarios_como_admin_sucesso(client, fake_supabase):
