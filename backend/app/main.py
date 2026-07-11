@@ -41,7 +41,7 @@ async def cadastrar_arvore(
     data_semeadura: date = Form(None),
     data_plantio: date = Form(None),
     latitude: float = Form(None),
-    longitude: float = Form(None)
+    longitude: float = Form(None),
 ):
 
     BASE_URL = os.getenv("FRONTEND_URL")
@@ -86,7 +86,7 @@ async def cadastrar_arvore(
             "data_semeadura": data_semeadura.isoformat() if data_semeadura else None,
             "data_plantio": data_plantio.isoformat() if data_plantio else None,
             "latitude": latitude,
-            "longitude": longitude
+            "longitude": longitude,
         }
 
         banco_response = supabase.table("arvores").insert(dados_insercao).execute()
@@ -153,7 +153,7 @@ async def editar_arvore(
     data_semeadura: date = Form(None),
     data_plantio: date = Form(None),
     latitude: float = Form(None),
-    longitude: float = Form(None)
+    longitude: float = Form(None),
 ):
     try:
         banco_response = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
@@ -189,6 +189,7 @@ async def editar_arvore(
 
             url_foto = supabase.storage.from_("fotos-arvores").get_public_url(nome_arquivo)
 
+
         dados_edicao = {
             "especie": especie,
             "nome_crianca": nome_crianca,
@@ -201,7 +202,7 @@ async def editar_arvore(
             "data_semeadura": data_semeadura.isoformat() if data_semeadura else None,
             "data_plantio": data_plantio.isoformat() if data_plantio else None,
             "latitude": latitude,
-            "longitude": longitude
+            "longitude": longitude,
         }
 
         banco_response = (
@@ -219,7 +220,80 @@ async def editar_arvore(
         raise http_err
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
+
+@app.post("/api/admin/confirmar-consentimento/{arvore_id}")
+async def confirmar_consentimento(
+    arvore_id: int,
+    x_usuario_id: str = Header(..., description="ID do usuário logado que está cadastrando a árvore")
+):
+    try:
+        banco_response = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
+        if not banco_response.data:
+            raise HTTPException(status_code=404, detail=f"Árvore {arvore_id} não encontrada.")
+
+        papel = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+        admin_flag = False
+        if papel.data:
+            admin_flag = (papel.data[0]["role"] == "admin")
         
+        if not admin_flag:
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Ação permitia apenas para administradores"
+            )
+
+        dados_edicao = {
+            "consentimento_imagem": True,
+            "data_consentimento": date.today().isoformat()
+        }
+
+        banco_response = (
+            supabase.table("arvores")
+            .update(dados_edicao).eq("id", arvore_id)
+            .execute()
+        )
+
+        if not banco_response.data:
+            raise HTTPException(status_code=500, detail=f"Erro interno no servidor.")
+
+        return {"mensagem": f"Consentimento realizado", "dados_novos": banco_response.data}
+
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
+
+@app.get("/api/admin/listar-consentimento")
+async def buscar_consentimento(
+    todos: bool,
+    x_usuario_id: str = Header(..., description="ID do usuário logado que está cadastrando a árvore")
+):
+    try:
+        papel = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+        admin_flag = False
+        if papel.data:
+            admin_flag = (papel.data[0]["role"] == "admin")
+        
+        if not admin_flag:
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Ação permitia apenas para administradores"
+            )
+
+        banco_response = None
+        if todos:
+            banco_response = supabase.table("arvores").select("*").execute()
+        else:
+            banco_response = supabase.table("arvores").select("*").filter("consentimento_imagem", "not.is", "true").execute()
+
+        return {"mensagem": f"Sucesso", "dados": banco_response.data}
+
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
+
+
 @app.get("/api/arvores")
 async def listar_arvores(cadastrado_por: str = None):
     try:
