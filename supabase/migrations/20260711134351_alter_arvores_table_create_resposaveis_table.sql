@@ -1,7 +1,6 @@
 -- Faz 
 CREATE TYPE cond_inicial AS ENUM ('semeada_pelo_aluno', 'adotada_no_tubete', 'adotada_na_germinacao', 'adotada_na_muda');
 
-
 CREATE TABLE monitores (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome VARCHAR(255) NOT NULL,
