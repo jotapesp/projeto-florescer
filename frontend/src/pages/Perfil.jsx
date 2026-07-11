@@ -127,6 +127,21 @@ function IconePost() {
   );
 }
 
+function IconeConsentimento() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="m5 13 4 4L19 7" />
+    </svg>
+  );
+}
+
 function ListaArvores({ arvores }) {
   if (arvores.length === 0) {
     return <p className="text-forest-600">Nenhuma árvore encontrada.</p>;
@@ -156,12 +171,54 @@ function ListaArvores({ arvores }) {
   );
 }
 
+function ListaConsentimentosPendentes({ arvores, confirmandoId, onConfirmar }) {
+  if (arvores.length === 0) {
+    return (
+      <p className="text-forest-600">Nenhuma pendência de consentimento.</p>
+    );
+  }
+
+  return (
+    <ul className="flex flex-col divide-y divide-forest-100 rounded-xl border border-forest-200 bg-white">
+      {arvores.map((arvore) => (
+        <li
+          key={arvore.id}
+          className="flex items-center justify-between gap-3 px-4 py-3"
+        >
+          <div>
+            <p className="font-medium text-forest-900">
+              {arvore.nome_crianca}
+            </p>
+            <p className="text-sm text-forest-600">
+              {arvore.especie} · {arvore.escola}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onConfirmar(arvore.id)}
+            disabled={confirmandoId === arvore.id}
+            className="rounded-lg bg-forest-700 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-forest-600 disabled:opacity-60"
+          >
+            Confirmar
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PainelAdmin() {
   const [arvores, setArvores] = useState([]);
   const [carregando, setCarregando] = useState(true);
 
   const [fotos, setFotos] = useState([]);
   const [carregandoFotos, setCarregandoFotos] = useState(false);
+
+  const [consentimentosPendentes, setConsentimentosPendentes] = useState([]);
+  const [carregandoConsentimentos, setCarregandoConsentimentos] =
+    useState(false);
+  const [confirmandoId, setConfirmandoId] = useState(null);
+  const [erroConsentimento, setErroConsentimento] = useState(null);
 
   const [visaoCentral, setVisaoCentral] = useState("inicio");
   const [painelAtivo, setPainelAtivo] = useState(null);
@@ -203,6 +260,37 @@ function PainelAdmin() {
       setFotos(res.data.fotos ?? []);
     } finally {
       setCarregandoFotos(false);
+    }
+  }
+
+  async function abrirConsentimentosPendentes() {
+    setVisaoCentral("consentimentos-pendentes");
+    setErroConsentimento(null);
+    setCarregandoConsentimentos(true);
+    try {
+      const res = await api.get("/api/admin/listar-consentimento", {
+        params: { todos: false },
+      });
+      setConsentimentosPendentes(res.data.dados ?? []);
+    } catch {
+      setErroConsentimento("Não foi possível carregar as pendências.");
+    } finally {
+      setCarregandoConsentimentos(false);
+    }
+  }
+
+  async function confirmarConsentimento(arvoreId) {
+    setErroConsentimento(null);
+    setConfirmandoId(arvoreId);
+    try {
+      await api.post(`/api/admin/confirmar-consentimento/${arvoreId}`);
+      setConsentimentosPendentes((atual) =>
+        atual.filter((arvore) => arvore.id !== arvoreId),
+      );
+    } catch {
+      setErroConsentimento("Não foi possível confirmar o consentimento.");
+    } finally {
+      setConfirmandoId(null);
     }
   }
 
@@ -271,6 +359,13 @@ function PainelAdmin() {
           showPlus={false}
         />
         <IconButton
+          icon={<IconeConsentimento />}
+          label="Consentimento pendente"
+          onClick={abrirConsentimentosPendentes}
+          active={visaoCentral === "consentimentos-pendentes"}
+          showPlus={false}
+        />
+        <IconButton
           icon={<IconeArvore />}
           label="Cadastrar árvore"
           onClick={() => setVisaoCentral("cadastrar-arvore")}
@@ -312,6 +407,26 @@ function PainelAdmin() {
               Suas fotos
             </h2>
             {carregandoFotos ? <Loading /> : <GaleriaFotos fotos={fotos} />}
+          </section>
+        )}
+
+        {visaoCentral === "consentimentos-pendentes" && (
+          <section>
+            <h2 className="mb-3 text-lg font-semibold text-forest-800">
+              Consentimentos pendentes
+            </h2>
+            {erroConsentimento && (
+              <p className="mb-3 text-sm text-red-600">{erroConsentimento}</p>
+            )}
+            {carregandoConsentimentos ? (
+              <Loading />
+            ) : (
+              <ListaConsentimentosPendentes
+                arvores={consentimentosPendentes}
+                confirmandoId={confirmandoId}
+                onConfirmar={confirmarConsentimento}
+              />
+            )}
           </section>
         )}
       </div>

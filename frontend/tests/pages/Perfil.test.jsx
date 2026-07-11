@@ -32,12 +32,19 @@ function renderPerfil() {
   );
 }
 
-function configurarApiAdmin({ arvores = [], todasFotos = [], minhasFotos = [] } = {}) {
+function configurarApiAdmin({
+  arvores = [],
+  todasFotos = [],
+  minhasFotos = [],
+  consentimentosPendentes = [],
+} = {}) {
   api.get.mockImplementation((url) => {
     if (url === "/api/arvores") return Promise.resolve({ data: { arvores } });
     if (url === "/api/admin/galeria")
       return Promise.resolve({ data: { fotos: todasFotos } });
     if (url === "/api/galeria") return Promise.resolve({ data: { fotos: minhasFotos } });
+    if (url === "/api/admin/listar-consentimento")
+      return Promise.resolve({ data: { dados: consentimentosPendentes } });
     return Promise.reject(new Error(`URL inesperada: ${url}`));
   });
 }
@@ -51,7 +58,7 @@ function configurarApiUsuario({ arvores = [], minhasFotos = [] } = {}) {
 }
 
 describe("Perfil - visão admin", () => {
-  it("mostra os 7 botões do menu lateral e a árvore por padrão", async () => {
+  it("mostra os 8 botões do menu lateral e a árvore por padrão", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
     configurarApiAdmin({
       arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
@@ -69,6 +76,9 @@ describe("Perfil - visão admin", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Buscar suas fotos" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Consentimento pendente" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cadastrar árvore" })).toBeInTheDocument();
     expect(
@@ -248,6 +258,102 @@ describe("Perfil - visão admin", () => {
     await userEvent.click(screen.getByRole("button", { name: "Enviar foto" }));
 
     expect(screen.getByText("Escolher foto")).toBeInTheDocument();
+  });
+
+  it("busca as pendências de consentimento ao clicar no botão", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      consentimentosPendentes: [
+        { id: 5, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" },
+      ],
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Consentimento pendente" }),
+    );
+
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith("/api/admin/listar-consentimento", {
+        params: { todos: false },
+      }),
+    );
+    expect(screen.getByText("Ely")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirmar" })).toBeInTheDocument();
+  });
+
+  it("mostra mensagem de lista vazia quando não há pendências", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin();
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Consentimento pendente" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Nenhuma pendência de consentimento."),
+      ).toBeInTheDocument(),
+    );
+  });
+
+  it("confirma um consentimento e remove a árvore da lista", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      consentimentosPendentes: [
+        { id: 5, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" },
+        { id: 6, nome_crianca: "Cesinha", especie: "Ypê Roxo", escola: "EE Y" },
+      ],
+    });
+    api.post.mockResolvedValueOnce({ data: { mensagem: "Consentimento realizado" } });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Consentimento pendente" }),
+    );
+    await waitFor(() => expect(screen.getByText("Ely")).toBeInTheDocument());
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Confirmar" })[0]);
+
+    expect(api.post).toHaveBeenCalledWith("/api/admin/confirmar-consentimento/5");
+    await waitFor(() =>
+      expect(screen.queryByText("Ely")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Cesinha")).toBeInTheDocument();
+  });
+
+  it("mostra mensagem de erro se a confirmação falhar", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      consentimentosPendentes: [
+        { id: 5, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" },
+      ],
+    });
+    api.post.mockRejectedValueOnce(new Error("falhou"));
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Consentimento pendente" }),
+    );
+    await waitFor(() => expect(screen.getByText("Ely")).toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Não foi possível confirmar o consentimento."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText("Ely")).toBeInTheDocument();
   });
 });
 
