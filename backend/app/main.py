@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.utils.image_helper import compress_image
 from app.utils.qrcode_helper import generate_qrcode
 from app.database import supabase, novo_client_autenticacao
-from app.schemas.users import NovoUsuarioSchema, LoginSchema
+from app.schemas.users import NovoUsuarioSchema, LoginSchema, VinculoPessoaSchema, EditarVinculosUsuarioSchema, EditarVinculoPessoaSchema
 from app.schemas.blog import PostSchema, EditarPostSchema
 
 app = FastAPI(
@@ -509,6 +509,111 @@ async def listar_usuarios(
         raise http_err
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao listar usuários: {str(e)}")
+
+@app.post("/api/admin/usuarios/{usuario_id}/vinculos")
+async def vincular_usuario(
+    dados: EditarVinculosUsuarioSchema,
+    usuario_id: str,
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")
+):
+    try:
+        checa_perfil = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+
+        if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Apenas administradores podem fazer isso."
+
+            )
+        avisos = []
+        if dados.monitor is not None:
+            existente = supabase.table("monitores").select("*").eq("user_id", usuario_id).execute()
+            if existente.data:
+                supabase.table("monitores").update({"nome": dados.monitor.nome, "cod_identificacao": dados.monitor.cod_identificacao}).eq("user_id", usuario_id).execute()
+                arvores_response = supabase.table("arvores").select("id").eq("id_monitor", existente.data[0]["id"]).execute()
+                nova_arvores_lista = dados.monitor.arvore_ids or []
+                ids_atuais = {linha["id"] for linha in arvores_response.data}
+                for arvore_id in arvores_response.data:
+                    if arvore_id["id"] not in nova_arvores_lista:
+                        supabase.table("arvores").update({"id_monitor": None}).eq("id", arvore_id["id"]).execute()
+                for arvore_id in nova_arvores_lista:
+                    if arvore_id not in ids_atuais:
+                        ver_id = supabase.table("arvores").select("id_monitor").eq("id", arvore_id).execute()
+                        if ver_id.data[0]["id_monitor"] is None:
+                            supabase.table("arvores").update({"id_monitor": existente.data[0]["id"]}).eq("id", arvore_id).execute()
+                        else:
+                            avisos.append("Árvore não foi vinculada pois já possui monitor.")
+            else:
+                try:
+                    if dados.monitor.associar_existente_id is not None:
+                        existente = supabase.table("monitores").select("*").eq("id", dados.monitor.associar_existente_id).execute()
+                        if not existente.data:
+                            avisos.append(f"Monitor {dados.monitor.associar_existente_id} não encontrado, vínculo não realizado.")
+                        elif existente.data[0]["user_id"] is not None:
+                            avisos.append(f"Monitor {dados.monitor.associar_existente_id} já tem um usuário vinculado, vínculo não realizado.")
+                        else:
+                            supabase.table("monitores").update({"user_id": usuario_id}).eq("id", dados.monitor.associar_existente_id).execute()
+                    else:
+                        monitor_resposta = supabase.table("monitores").insert({
+                            "nome": dados.monitor.nome,
+                            "cod_identificacao": dados.monitor.cod_identificacao,
+                            "user_id": usuario_id,
+                        }).execute()
+                        monitor_id = monitor_resposta.data[0]["id"]
+                        if dados.monitor.arvore_ids:
+                            for arvore_id in dados.monitor.arvore_ids:
+                                supabase.table("arvores").update({"id_monitor": monitor_id}).eq("id", arvore_id).execute()
+                except Exception as e:
+                    avisos.append(f"Erro ao vincular monitor: {str(e)}")
+        
+        if dados.responsavel is not None:
+            existente = supabase.table("responsaveis").select("*").eq("user_id", usuario_id).execute()
+            if existente.data:
+                supabase.table("responsaveis").update({"nome": dados.responsavel.nome, "cod_identificacao": dados.responsavel.cod_identificacao}).eq("user_id", usuario_id).execute()
+                arvores_response = supabase.table("arvores").select("id").eq("id_responsavel_legal", existente.data[0]["id"]).execute()
+                nova_arvores_lista = dados.responsavel.arvore_ids or []
+                ids_atuais = {linha["id"] for linha in arvores_response.data}
+                for arvore_id in arvores_response.data:
+                    if arvore_id["id"] not in nova_arvores_lista:
+                        supabase.table("arvores").update({"id_responsavel_legal": None}).eq("id", arvore_id["id"]).execute()
+                for arvore_id in nova_arvores_lista:
+                    if arvore_id not in ids_atuais:
+                        ver_id = supabase.table("arvores").select("id_responsavel_legal").eq("id", arvore_id).execute()
+                        if ver_id.data[0]["id_responsavel_legal"] is None:
+                            supabase.table("arvores").update({"id_responsavel_legal": existente.data[0]["id"]}).eq("id", arvore_id).execute()
+                        else:
+                            avisos.append("Árvore não foi vinculada pois já possui responsável.")
+            else:
+                try:
+                    if dados.responsavel.associar_existente_id is not None:
+                        existente = supabase.table("responsaveis").select("*").eq("id", dados.responsavel.associar_existente_id).execute()
+                        if not existente.data:
+                            avisos.append(f"Responsavel {dados.responsavel.associar_existente_id} não encontrado, vínculo não realizado.")
+                        elif existente.data[0]["user_id"] is not None:
+                            avisos.append(f"Responsavel {dados.responsavel.associar_existente_id} já tem um usuário vinculado, vínculo não realizado.")
+                        else:
+                            supabase.table("responsaveis").update({"user_id": usuario_id}).eq("id", dados.responsavel.associar_existente_id).execute()
+                    else:
+                        responsavel_resposta = supabase.table("responsaveis").insert({
+                            "nome": dados.responsavel.nome,
+                            "cod_identificacao": dados.responsavel.cod_identificacao,
+                            "user_id": usuario_id,
+                        }).execute()
+                        responsavel_id = responsavel_resposta.data[0]["id"]
+                        if dados.responsavel.arvore_ids:
+                            for arvore_id in dados.responsavel.arvore_ids:
+                                supabase.table("arvores").update({"id_responsavel_legal": responsavel_id}).eq("id", arvore_id).execute()
+                except Exception as e:
+                    avisos.append(f"Erro ao vincular responsavel: {str(e)}")
+
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao editar vínculo de usuário: {str(e)}")
+    
+    return {"status": "sucesso",
+            "avisos": avisos}
+
 
 @app.get("/api/monitores")
 async def listar_monitores(
