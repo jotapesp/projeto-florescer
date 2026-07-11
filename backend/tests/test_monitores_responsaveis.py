@@ -91,3 +91,78 @@ def test_listar_erro_banco_retorna_500(client, fake_supabase, recurso):
     res = client.get(f"/api/{recurso}", headers={"x-usuario-id": "user-comum"})
 
     assert res.status_code == 500
+
+
+COLUNA_VINCULO = {"monitores": "id_monitor", "responsaveis": "id_responsavel_legal"}
+
+
+@pytest.mark.parametrize("recurso", RECURSOS)
+def test_criar_sem_arvore_id_nao_vincula_nada(client, fake_supabase, recurso):
+    configurar_tabela(
+        fake_supabase, recurso, [{"id": 10, "nome": "Ana", "cod_identificacao": None}]
+    )
+
+    res = client.post(f"/api/{recurso}", data={"nome": "Ana"})
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "sucesso"
+    assert body["dados"] == {"id": 10, "nome": "Ana", "cod_identificacao": None}
+    fake_supabase.table(recurso).insert.assert_called_once_with(
+        {"nome": "Ana", "cod_identificacao": None}
+    )
+    fake_supabase.table("arvores").update.assert_not_called()
+
+
+@pytest.mark.parametrize("recurso", RECURSOS)
+def test_criar_com_arvore_id_existente_vincula(client, fake_supabase, recurso):
+    configurar_tabela(fake_supabase, "arvores", [{"id": 42, "nome_crianca": "Ely"}])
+    configurar_tabela(
+        fake_supabase, recurso, [{"id": 10, "nome": "Ana", "cod_identificacao": "COD-1"}]
+    )
+
+    res = client.post(
+        f"/api/{recurso}",
+        data={"nome": "Ana", "cod_identificacao": "COD-1", "arvore_id": 42},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    # regressão: a resposta precisa continuar sendo o registro criado
+    # (monitor/responsável), não o retorno do UPDATE em arvores que roda
+    # em seguida — as duas chamadas compartilham a mesma tabela mockada.
+    assert body["dados"] == {"id": 10, "nome": "Ana", "cod_identificacao": "COD-1"}
+
+    tabela_arvores = fake_supabase.table("arvores")
+    tabela_arvores.update.assert_called_once_with({COLUNA_VINCULO[recurso]: 10})
+    tabela_arvores.eq.assert_any_call("id", 42)
+
+
+@pytest.mark.parametrize("recurso", RECURSOS)
+def test_criar_com_arvore_id_inexistente_retorna_404_sem_criar_registro_orfao(
+    client, fake_supabase, recurso
+):
+    configurar_tabela(fake_supabase, "arvores", [])
+
+    res = client.post(f"/api/{recurso}", data={"nome": "Ana", "arvore_id": 999})
+
+    assert res.status_code == 404
+    # regressão: a validação da árvore precisa acontecer ANTES do insert,
+    # senão um monitor/responsável órfão fica gravado mesmo com o 404.
+    fake_supabase.table(recurso).insert.assert_not_called()
+
+
+@pytest.mark.parametrize("recurso", RECURSOS)
+def test_criar_sem_nome_retorna_422(client, fake_supabase, recurso):
+    res = client.post(f"/api/{recurso}", data={})
+
+    assert res.status_code == 422
+
+
+@pytest.mark.parametrize("recurso", RECURSOS)
+def test_criar_erro_banco_retorna_500(client, fake_supabase, recurso):
+    fake_supabase.table(recurso).execute.side_effect = Exception("conexão recusada")
+
+    res = client.post(f"/api/{recurso}", data={"nome": "Ana"})
+
+    assert res.status_code == 500

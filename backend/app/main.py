@@ -485,6 +485,50 @@ async def listar_monitores(
         raise http_err
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao buscar monitores: {str(e)}")
+    
+@app.post("/api/monitores")
+async def cadastrar_monitor(
+    nome: str = Form(...),
+    cod_identificacao: str = Form(None),
+    arvore_id: int = Form(None),
+):
+
+    try:
+        if arvore_id is not None:
+            arvores_resposta = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
+            if not arvores_resposta.data:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Árvore {arvore_id} não encontrada."
+                )
+            
+        dados_insercao = {
+            "nome": nome,
+            "cod_identificacao": cod_identificacao
+        }
+
+        banco_response = supabase.table("monitores").insert(dados_insercao).execute()
+
+        if arvore_id is not None:
+            dados_edicao = {
+                "id_monitor": banco_response.data[0]["id"]
+            }
+            arvore_response = (
+                supabase.table("arvores")
+                .update(dados_edicao).eq("id", arvore_id)
+                .execute()
+            )
+
+        return {
+            "status": "sucesso",
+            "mensagem": "Monitor adicionado ao banco",
+            "dados": banco_response.data[0]
+        }
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
+
 
 @app.get("/api/responsaveis")
 async def listar_responsaveis(
@@ -512,6 +556,49 @@ async def listar_responsaveis(
         raise http_err
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao buscar responsáveis: {str(e)}")
+    
+@app.post("/api/responsaveis")
+async def cadastrar_responsavel(
+    nome: str = Form(...),
+    cod_identificacao: str = Form(None),
+    arvore_id: int = Form(None),
+):
+
+    try:
+        if arvore_id is not None:
+            arvores_resposta = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
+            if not arvores_resposta.data:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Árvore {arvore_id} não encontrada."
+                )
+            
+        dados_insercao = {
+            "nome": nome,
+            "cod_identificacao": cod_identificacao
+        }
+
+        banco_response = supabase.table("responsaveis").insert(dados_insercao).execute()
+
+        if arvore_id is not None:
+            dados_edicao = {
+                "id_responsavel_legal": banco_response.data[0]["id"]
+            }
+            arvore_response = (
+                supabase.table("arvores")
+                .update(dados_edicao).eq("id", arvore_id)
+                .execute()
+            )
+
+        return {
+            "status": "sucesso",
+            "mensagem": "Responsável adicionado ao banco",
+            "dados": banco_response.data[0]
+        }
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
 
 @app.get("/api/admin/galeria")
 async def listar_fotos(
