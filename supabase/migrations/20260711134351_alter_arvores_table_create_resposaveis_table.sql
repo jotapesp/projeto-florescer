@@ -5,7 +5,7 @@ CREATE TABLE monitores (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome VARCHAR(255) NOT NULL,
     cod_identificacao TEXT,
-    user_id UUID REFERENCES auth.users(id) DEFAULT NULL,
+    user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL DEFAULT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -13,7 +13,7 @@ CREATE TABLE responsaveis (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome VARCHAR(255) NOT NULL,
     cod_identificacao TEXT,
-    user_id UUID REFERENCES auth.users(id) DEFAULT NULL,
+    user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL DEFAULT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
