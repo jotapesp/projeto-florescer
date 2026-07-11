@@ -120,6 +120,7 @@ export default function DetalheArvore() {
     id: "inicial",
     tipo: "inicial",
     data: arvore.created_at,
+    ordenacao: arvore.created_at,
     foto: arvore.url_foto_inicial,
     comentario: "Árvore cadastrada",
   };
@@ -130,6 +131,13 @@ export default function DetalheArvore() {
       id: item.id,
       tipo: "historico",
       data: item.data_evento ?? item.data_atualizacao,
+      // data_evento só tem a data (sem hora) — usada sozinha, dois marcos no
+      // mesmo dia empatam na ordenação. Pra desempatar, usa a data escolhida
+      // no formulário + a hora real em que o registro foi criado
+      // (data_atualizacao), sem afetar a data mostrada ao usuário.
+      ordenacao: item.data_evento
+        ? `${item.data_evento.slice(0, 10)}T${(item.data_atualizacao ?? "").slice(11) || "00:00:00"}`
+        : item.data_atualizacao,
       foto: item.url_foto,
       comentario: item.comentario,
       etapa: item.etapa,
@@ -138,7 +146,7 @@ export default function DetalheArvore() {
       data_evento: item.data_evento,
       data_atualizacao: item.data_atualizacao,
     })),
-  ].sort((a, b) => new Date(a.data) - new Date(b.data));
+  ].sort((a, b) => new Date(a.ordenacao) - new Date(b.ordenacao));
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">

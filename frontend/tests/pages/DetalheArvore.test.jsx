@@ -125,6 +125,38 @@ describe("DetalheArvore", () => {
     expect(textosData[0]).toHaveTextContent("janeiro de 2026");
   });
 
+  it("desempata data_evento igual usando a hora real de criação (data_atualizacao)", async () => {
+    // Regressão: data_evento só tem data, sem hora — dois marcos no mesmo
+    // dia empatavam na ordenação. Usa a hora de data_atualizacao (quando o
+    // registro foi de fato criado) só pra desempatar, sem afetar a data
+    // exibida ao usuário.
+    configurarRespostasIniciais([
+      {
+        id: 10,
+        comentario: "Registro da tarde",
+        etapa: "estufa",
+        data_evento: "2026-07-10",
+        data_atualizacao: "2026-07-10T18:00:00",
+      },
+      {
+        id: 11,
+        comentario: "Registro da manhã",
+        etapa: "estufa",
+        data_evento: "2026-07-10",
+        data_atualizacao: "2026-07-10T08:00:00",
+      },
+    ]);
+
+    renderDetalhe();
+
+    await waitFor(() =>
+      expect(screen.getAllByText("Registro da tarde")).toHaveLength(2),
+    );
+
+    const comentarios = screen.getAllByText(/Registro da (manhã|tarde)/);
+    expect(comentarios[0]).toHaveTextContent("Registro da manhã");
+  });
+
   it("não mostra o botão de adicionar foto para visitante anônimo", async () => {
     configurarRespostasIniciais([]);
 

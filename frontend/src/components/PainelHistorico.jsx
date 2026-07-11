@@ -3,9 +3,10 @@ import api from "../services/api";
 import PainelEvento, { CampoInfo } from "./PainelEvento";
 import { ETAPA_LABEL } from "../constants/etapas";
 import { nomeExibicao } from "../utils/nomeExibicao";
+import { parseDataSegura } from "../utils/parseDataSegura";
 
 function formatarData(data) {
-  return data ? new Date(data).toLocaleDateString("pt-BR") : null;
+  return data ? parseDataSegura(data).toLocaleDateString("pt-BR") : null;
 }
 
 export default function PainelHistorico({ evento, onClose }) {

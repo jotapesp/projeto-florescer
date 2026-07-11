@@ -41,4 +41,13 @@ describe("TreeCard", () => {
 
     expect(screen.queryByText("Comunidade da Aly")).not.toBeInTheDocument();
   });
+
+  it("mostra a data de plantio no dia certo, sem cair um dia por fuso horário", () => {
+    // Regressão: data_plantio vem sem hora ("YYYY-MM-DD"); new Date() direto
+    // nisso é interpretado como meia-noite UTC e caía um dia pra trás em
+    // fusos atrás de UTC (Brasil).
+    renderComProvedores(<TreeCard arvore={arvoreBase} />);
+
+    expect(screen.getByText("Plantada em 07/07/2026")).toBeInTheDocument();
+  });
 });

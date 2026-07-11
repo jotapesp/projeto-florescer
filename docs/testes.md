@@ -1,6 +1,6 @@
 # Testes
 
-**313 testes automatizados** no total — 118 no backend (pytest), 195 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
+**329 testes automatizados** no total — 118 no backend (pytest), 211 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
 
 ## Backend — `backend/tests/` (pytest)
 
@@ -53,6 +53,7 @@ Se um teste que usa `localStorage`, upload de arquivo ou mapa começar a falhar 
 2. **jsdom não valida corretamente `input[type=file][required]`.** `.files` é preenchido normalmente por `userEvent.upload`, mas `.validity.valid` continua `false`, bloqueando o submit nativo do form silenciosamente (sem erro visível). Onde isso ocorre (ex: `CadastroArvore.test.jsx`), o teste dispara `fireEvent.submit(form)` diretamente em vez de clicar no botão, contornando a validação nativa do jsdom.
 3. **`react-leaflet` não roda de verdade no jsdom** (sem tiles reais, sem `getBoundingClientRect`). Qualquer teste que renderiza `MapaArvore`, `PainelMapa` ou `MapaTodasArvores` (direta ou indiretamente, como `DetalheArvore.test.jsx` e `TodasArvores.test.jsx`) mocka `react-leaflet` inteiro via `vi.mock` — `MapContainer`/`TileLayer`/`Marker`/`Popup` viram `<div>`s com os props relevantes em atributos `data-*`, e `useMap()` retorna um objeto com métodos `vi.fn()`. Os testes verificam que os componentes recebem as coordenadas certas, não a renderização real do Leaflet.
 4. **`navigator.geolocation` não existe no jsdom por padrão.** `CadastroArvore.test.jsx` define `navigator.geolocation = { getCurrentPosition: vi.fn(...) }` num `beforeEach` (sucesso por padrão, pra não afetar os testes que não têm relação com localização) e sobrescreve esse mock nos testes específicos de geolocalização pra simular falha/negação e o fluxo de novo pedido.
+5. **Campos `date` (sem hora) mudam de dia dependendo do fuso do ambiente.** `data_semeadura`/`data_plantio`/`data_evento` chegam do backend como `"YYYY-MM-DD"`. `new Date("2026-07-15")` é interpretado como meia-noite UTC — `.toLocaleDateString()` então converte pro fuso local, caindo um dia pra trás em fusos atrás de UTC (o ambiente de dev roda em `America/Campo_Grande`, UTC-4, então esse bug se manifesta de verdade nos testes locais, não é só teórico). `frontend/src/utils/parseDataSegura.js` corrige isso detectando uma data pura e forçando a interpretação como fuso local (`new Date(data + "T00:00:00")`); qualquer novo lugar que formate `data_semeadura`/`data_plantio`/`data_evento` deve passar por ele em vez de `new Date()` direto.
 
 ### Estrutura de testes
 
@@ -70,7 +71,7 @@ frontend/tests/
 ├── services/     # api.js (interceptor)
 ├── pages/        # Home, TodasArvores, Login, DetalheArvore, Perfil, CadastroArvore,
 │                 # EditarArvore, SobreProjeto
-└── utils/        # nomeExibicao
+└── utils/        # nomeExibicao, parseDataSegura
 ```
 
 ## O que não é coberto

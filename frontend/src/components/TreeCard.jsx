@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
+import { parseDataSegura } from "../utils/parseDataSegura";
 
 export default function TreeCard({ arvore }) {
   const dataPlantio = arvore.data_plantio
-    ? new Date(arvore.data_plantio).toLocaleDateString("pt-BR")
+    ? parseDataSegura(arvore.data_plantio).toLocaleDateString("pt-BR")
     : null;
 
   return (

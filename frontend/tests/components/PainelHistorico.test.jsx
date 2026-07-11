@@ -27,6 +27,19 @@ describe("PainelHistorico", () => {
     expect(screen.getByText("40 cm")).toBeInTheDocument();
   });
 
+  it("mostra a data do evento no dia certo quando vem sem hora (YYYY-MM-DD)", () => {
+    // Regressão: data_evento vem do banco sem hora; parsear direto com
+    // new Date() caía um dia pra trás em fusos atrás de UTC.
+    render(
+      <PainelHistorico
+        evento={{ etapa: "estufa", data_evento: "2026-07-01" }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("01/07/2026")).toBeInTheDocument();
+  });
+
   it("usa 'Atualização' como título quando a etapa não é reconhecida", () => {
     render(<PainelHistorico evento={{ etapa: null }} onClose={vi.fn()} />);
 

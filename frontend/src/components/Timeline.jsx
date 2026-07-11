@@ -2,11 +2,12 @@ import { useState } from "react";
 import Lightbox from "./Lightbox";
 import PainelEventoInicial from "./PainelEventoInicial";
 import PainelHistorico from "./PainelHistorico";
+import { parseDataSegura } from "../utils/parseDataSegura";
 
 const ITENS_POR_LINHA = 3;
 
 function formatarData(data) {
-  return new Date(data).toLocaleDateString("pt-BR", {
+  return parseDataSegura(data).toLocaleDateString("pt-BR", {
     day: "2-digit",
     month: "long",
     year: "numeric",
@@ -21,21 +22,38 @@ function agruparEmLinhas(itens, porLinha) {
   return linhas;
 }
 
-function FotoMarco({ marco, tamanho, onAmpliar }) {
-  if (!marco.foto) return null;
+function CardMarco({ marco, alturaFoto, tamanhoTexto, onAmpliar }) {
+  // Com foto: card estilo polaroid (foto em cima, comentário como legenda
+  // embaixo, dentro da mesma borda). Sem foto: só um card com o comentário.
+  if (marco.foto) {
+    return (
+      <button
+        onClick={() => onAmpliar(marco)}
+        className="flex w-full flex-col overflow-hidden rounded-xl border border-forest-200 bg-white text-left shadow-sm transition hover:shadow-md"
+      >
+        <img
+          src={marco.foto}
+          alt={marco.comentario || "Foto de acompanhamento"}
+          className={`w-full ${alturaFoto} object-cover`}
+        />
+        {marco.comentario && (
+          <p className={`px-3 py-2 ${tamanhoTexto} text-forest-600`}>
+            {marco.comentario}
+          </p>
+        )}
+      </button>
+    );
+  }
 
-  return (
-    <button
-      onClick={() => onAmpliar(marco)}
-      className="overflow-hidden rounded-xl border border-forest-200 shadow-sm transition hover:shadow-md"
-    >
-      <img
-        src={marco.foto}
-        alt={marco.comentario || "Foto de acompanhamento"}
-        className={`${tamanho} object-cover`}
-      />
-    </button>
-  );
+  if (marco.comentario) {
+    return (
+      <div className="w-full rounded-xl border border-forest-200 bg-white p-3 shadow-sm">
+        <p className={`${tamanhoTexto} text-forest-600`}>{marco.comentario}</p>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 function BolinhaMarco({ marco, onSelecionar, className = "" }) {
@@ -57,12 +75,14 @@ function MarcoDesktop({ marco, onAmpliar, onSelecionar }) {
       <span className="mt-2 text-xs font-medium text-forest-500">
         {formatarData(marco.data)}
       </span>
-      <div className="mt-2">
-        <FotoMarco marco={marco} tamanho="h-28 w-28" onAmpliar={onAmpliar} />
+      <div className="mt-2 w-28">
+        <CardMarco
+          marco={marco}
+          alturaFoto="h-28"
+          tamanhoTexto="text-xs"
+          onAmpliar={onAmpliar}
+        />
       </div>
-      {marco.comentario && (
-        <p className="mt-2 text-xs text-forest-600">{marco.comentario}</p>
-      )}
     </div>
   );
 }
@@ -97,50 +117,73 @@ export default function Timeline({ marcos }) {
               <span className="text-xs font-medium text-forest-500">
                 {formatarData(marco.data)}
               </span>
-              <div className="mt-2">
-                <FotoMarco
+              <div className="mt-2 w-40">
+                <CardMarco
                   marco={marco}
-                  tamanho="h-40 w-40"
+                  alturaFoto="h-40"
+                  tamanhoTexto="text-sm"
                   onAmpliar={setFotoAmpliada}
                 />
               </div>
-              {marco.comentario && (
-                <p className="mt-2 text-sm text-forest-600">
-                  {marco.comentario}
-                </p>
-              )}
             </div>
           </li>
         ))}
       </ol>
 
-      {/* Desktop: linhas horizontais que "dobram" graciosamente pra baixo */}
-      <div className="hidden md:flex md:flex-col md:items-center md:gap-6">
-        {linhas.map((linha, linhaIndex) => (
-          <div key={linhaIndex} className="flex w-full flex-col items-center gap-6">
-            <div className="flex w-full items-start justify-center">
-              {linha.flatMap((marco, i) => [
+      {/* Desktop: linhas alternam a direção (boustrophedon) — linha 0 vai da
+          esquerda pra direita, linha 1 da direita pra esquerda, e assim por
+          diante, formando um caminho contínuo em zigue-zague. O conector pra
+          próxima linha é sempre filho do marco cronologicamente mais recente
+          da linha (que cai na ponta certa depois da inversão visual). */}
+      <div
+        data-testid="timeline-desktop"
+        className="hidden md:flex md:flex-col md:items-center"
+      >
+        {linhas.map((linha, linhaIndex) => {
+          const invertida = linhaIndex % 2 === 1;
+          const linhaExibida = invertida ? [...linha].reverse() : linha;
+          const idUltimoCronologico = linha[linha.length - 1].id;
+          const justifyClasse =
+            linhaIndex === 0
+              ? "justify-center"
+              : invertida
+                ? "justify-end"
+                : "justify-start";
+
+          return (
+            <div
+              key={linhaIndex}
+              data-testid={`timeline-linha-${linhaIndex}`}
+              className={`flex w-full items-start ${justifyClasse}`}
+            >
+              {linhaExibida.flatMap((marco, i) => [
                 i > 0 && (
                   <span
                     key={`conector-${marco.id}`}
                     className="mt-1.5 h-px flex-1 bg-forest-300"
                   />
                 ),
-                <div key={marco.id} className="flex flex-none justify-center px-2">
+                <div
+                  key={marco.id}
+                  className="flex flex-none flex-col items-center px-2"
+                >
                   <MarcoDesktop
                     marco={marco}
                     onAmpliar={setFotoAmpliada}
                     onSelecionar={setEventoSelecionado}
                   />
+                  {linhaIndex < linhas.length - 1 &&
+                    marco.id === idUltimoCronologico && (
+                      <span
+                        data-testid="conector-linha"
+                        className="mt-6 h-12 w-px bg-forest-300"
+                      />
+                    )}
                 </div>,
               ])}
             </div>
-
-            {linhaIndex < linhas.length - 1 && (
-              <span className="h-6 w-px bg-forest-300" />
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {fotoAmpliada && (

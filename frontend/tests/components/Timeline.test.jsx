@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Timeline from "../../src/components/Timeline";
 
@@ -35,6 +35,19 @@ const marcos = [
   },
 ];
 
+const marcosQuatro = [
+  { id: "1", tipo: "inicial", data: "2026-01-01T12:00:00", comentario: "Marco 1" },
+  { id: "2", tipo: "historico", data: "2026-01-02T12:00:00", comentario: "Marco 2" },
+  { id: "3", tipo: "historico", data: "2026-01-03T12:00:00", comentario: "Marco 3" },
+  { id: "4", tipo: "historico", data: "2026-01-04T12:00:00", comentario: "Marco 4" },
+];
+
+const marcosSeis = [
+  ...marcosQuatro,
+  { id: "5", tipo: "historico", data: "2026-01-05T12:00:00", comentario: "Marco 5" },
+  { id: "6", tipo: "historico", data: "2026-01-06T12:00:00", comentario: "Marco 6" },
+];
+
 describe("Timeline", () => {
   it("mostra mensagem quando não há marcos", () => {
     render(<Timeline marcos={[]} />);
@@ -56,6 +69,44 @@ describe("Timeline", () => {
     ).toHaveLength(2);
     expect(screen.getAllByText("Dia do plantio")).toHaveLength(2);
     expect(screen.getAllByText("Cresceu bastante")).toHaveLength(2);
+  });
+
+  it("com foto, mostra a foto e o comentário juntos num card estilo polaroid", () => {
+    render(<Timeline marcos={marcos} />);
+
+    const fotos = screen.getAllByAltText("Dia do plantio");
+    const cardFoto = fotos[0].closest("button");
+
+    expect(cardFoto).toHaveClass("border", "rounded-xl");
+    // a legenda (comentário) fica dentro do mesmo card/botão da foto
+    expect(cardFoto).toHaveTextContent("Dia do plantio");
+  });
+
+  it("sem foto, mostra só um card com o comentário", () => {
+    render(
+      <Timeline
+        marcos={[
+          { id: "1", tipo: "inicial", data: "2026-01-01T12:00:00", comentario: "Sem foto ainda" },
+        ]}
+      />,
+    );
+
+    const cards = screen.getAllByText("Sem foto ainda");
+    for (const card of cards) {
+      expect(card.closest("div.border")).toHaveClass("rounded-xl", "border");
+    }
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("sem foto e sem comentário, não renderiza nenhum card", () => {
+    render(
+      <Timeline
+        marcos={[{ id: "1", tipo: "historico", data: "2026-01-01T12:00:00" }]}
+      />,
+    );
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(document.querySelector(".border-forest-200")).not.toBeInTheDocument();
   });
 
   it("abre o lightbox ao clicar em uma foto e fecha ao clicar no X", async () => {
@@ -103,6 +154,63 @@ describe("Timeline", () => {
       screen.getByRole("heading", { name: "Na estufa" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Comentário")).toBeInTheDocument();
+  });
+
+  it("no desktop, conecta a próxima linha a partir do último marco da linha, não do do meio", () => {
+    // Regressão: com 4 marcos (linha 1 = marcos 1-3, linha 2 = marco 4), o
+    // conector pra próxima linha tem que "descer" do marco 3 (último da
+    // linha), não do marco 2 (do meio).
+    render(<Timeline marcos={marcosQuatro} />);
+
+    const conector = screen.getByTestId("conector-linha");
+    expect(conector.parentElement).toHaveTextContent("Marco 3");
+    expect(conector.parentElement).not.toHaveTextContent("Marco 2");
+  });
+
+  it("não mostra conector de próxima linha depois do último marco geral", () => {
+    render(<Timeline marcos={marcosQuatro} />);
+
+    // só existe 1 quebra de linha (linha1 -> linha2) com ITENS_POR_LINHA=3
+    expect(screen.getAllByTestId("conector-linha")).toHaveLength(1);
+  });
+
+  it("no desktop, linhas ímpares (boustrophedon) renderizam em ordem visual invertida", () => {
+    render(<Timeline marcos={marcosSeis} />);
+
+    const linha1 = screen.getByTestId("timeline-linha-1");
+    const textos = within(linha1)
+      .getAllByText(/^Marco [4-6]$/)
+      .map((el) => el.textContent);
+
+    // linha 1 (ímpar) tem os marcos 4, 5, 6 — na ordem visual invertida,
+    // o marco 6 (cronologicamente o último da linha) aparece primeiro no
+    // DOM (mais à esquerda), e o marco 4 (o primeiro) por último (mais à
+    // direita), continuando o zigue-zague a partir do marco 3.
+    expect(textos).toEqual(["Marco 6", "Marco 5", "Marco 4"]);
+  });
+
+  it("no desktop, a linha 0 fica centralizada e as linhas seguintes se alinham na ponta certa", () => {
+    render(<Timeline marcos={marcosSeis} />);
+
+    expect(screen.getByTestId("timeline-linha-0")).toHaveClass("justify-center");
+    expect(screen.getByTestId("timeline-linha-1")).toHaveClass("justify-end");
+  });
+
+  it("regressão: uma linha ímpar com um só marco fica alinhada à direita, não centralizada", () => {
+    // Bug relatado: com 4 marcos, o marco 4 sozinho na linha 2 aparecia
+    // centralizado, sem conectar visualmente com a linha vertical que descia
+    // do marco 3 (que fica na ponta direita da linha 1).
+    render(<Timeline marcos={marcosQuatro} />);
+
+    expect(screen.getByTestId("timeline-linha-1")).toHaveClass("justify-end");
+  });
+
+  it("o conector pra próxima linha continua saindo do marco cronologicamente mais recente mesmo com a linha invertida", () => {
+    render(<Timeline marcos={marcosSeis} />);
+
+    const conectores = screen.getAllByTestId("conector-linha");
+    expect(conectores).toHaveLength(1);
+    expect(conectores[0].parentElement).toHaveTextContent("Marco 3");
   });
 
   it("fecha o painel de evento ao clicar no X", async () => {

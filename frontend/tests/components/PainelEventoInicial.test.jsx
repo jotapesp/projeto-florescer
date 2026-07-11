@@ -57,6 +57,25 @@ describe("PainelEventoInicial", () => {
     );
   });
 
+  it("mostra semeadura/plantio no dia certo quando vêm sem hora (YYYY-MM-DD)", () => {
+    // Regressão: data_semeadura/data_plantio vêm do banco sem hora; parsear
+    // direto com new Date() caía um dia pra trás em fusos atrás de UTC.
+    render(
+      <PainelEventoInicial
+        arvore={{
+          especie: "Ypê",
+          nome_crianca: "Ely",
+          data_semeadura: "2026-05-01",
+          data_plantio: "2026-09-15",
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("01/05/2026")).toBeInTheDocument();
+    expect(screen.getByText("15/09/2026")).toBeInTheDocument();
+  });
+
   it("esconde campos vazios em vez de mostrar 'não informado'", () => {
     render(
       <PainelEventoInicial
