@@ -41,6 +41,7 @@ function configurarApiAdmin({
   arvoresSemResponsavel = [],
   monitoresDisponiveis = [],
   responsaveisDisponiveis = [],
+  usuarios = [],
 } = {}) {
   api.get.mockImplementation((url, config) => {
     if (url === "/api/arvores") {
@@ -59,20 +60,30 @@ function configurarApiAdmin({
     if (url === "/api/galeria") return Promise.resolve({ data: { fotos: minhasFotos } });
     if (url === "/api/admin/listar-consentimento")
       return Promise.resolve({ data: { dados: consentimentosPendentes } });
+    if (url === "/api/admin/usuarios")
+      return Promise.resolve({ data: { dados: usuarios } });
     return Promise.reject(new Error(`URL inesperada: ${url}`));
   });
 }
 
-function configurarApiUsuario({ arvores = [], minhasFotos = [] } = {}) {
+function configurarApiUsuario({
+  arvores = [],
+  minhasFotos = [],
+  monitores = [],
+  responsaveis = [],
+} = {}) {
   api.get.mockImplementation((url) => {
     if (url === "/api/arvores") return Promise.resolve({ data: { arvores } });
     if (url === "/api/galeria") return Promise.resolve({ data: { fotos: minhasFotos } });
+    if (url === "/api/monitores") return Promise.resolve({ data: { dados: monitores } });
+    if (url === "/api/responsaveis")
+      return Promise.resolve({ data: { dados: responsaveis } });
     return Promise.reject(new Error(`URL inesperada: ${url}`));
   });
 }
 
 describe("Perfil - visão admin", () => {
-  it("mostra os 8 botões do menu lateral e a árvore por padrão", async () => {
+  it("mostra os 9 botões do menu lateral e a árvore por padrão", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
     configurarApiAdmin({
       arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
@@ -94,6 +105,7 @@ describe("Perfil - visão admin", () => {
     expect(
       screen.getByRole("button", { name: "Consentimento pendente" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Usuários" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cadastrar árvore" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Voltar à página inicial" }),
@@ -372,6 +384,52 @@ describe("Perfil - visão admin", () => {
     expect(screen.getByText("Escolher foto")).toBeInTheDocument();
   });
 
+  it("abre a lista de usuários e mostra nome/sobrenome/e-mail", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      usuarios: [
+        {
+          id: "user-77",
+          email: "ana@florescer.com",
+          user_metadata: { nome: "Ana", sobrenome: "Silva" },
+        },
+      ],
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Usuários" }));
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/admin/usuarios"));
+    expect(screen.getByText("Ana Silva")).toBeInTheDocument();
+    expect(screen.getByText("ana@florescer.com")).toBeInTheDocument();
+  });
+
+  it("seleciona um usuário e abre o painel de detalhes de vínculos", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      usuarios: [
+        {
+          id: "user-77",
+          email: "ana@florescer.com",
+          user_metadata: { nome: "Ana", sobrenome: "Silva" },
+        },
+      ],
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Usuários" }));
+    await userEvent.click(await screen.findByText("Ana Silva"));
+
+    expect(
+      screen.getByRole("heading", { name: "Ana Silva" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Ainda não é monitor")).toBeInTheDocument();
+  });
+
   it("busca as pendências de consentimento ao clicar no botão", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
     configurarApiAdmin({
@@ -473,7 +531,15 @@ describe("Perfil - visão usuário comum", () => {
   it("mostra só 4 botões (sem cadastrar usuário nem buscar todas as fotos)", async () => {
     salvarUsuarioLogado(usuarioLogado({ id: "user-77", role: "user" }));
     configurarApiUsuario({
-      arvores: [{ id: 2, nome_crianca: "Cesinha", especie: "Ypê Roxo", escola: "EE Y" }],
+      arvores: [
+        {
+          id: 2,
+          nome_crianca: "Cesinha",
+          especie: "Ypê Roxo",
+          escola: "EE Y",
+          cadastrado_por: "user-77",
+        },
+      ],
     });
 
     renderPerfil();
@@ -495,9 +561,50 @@ describe("Perfil - visão usuário comum", () => {
       screen.queryByRole("button", { name: "Buscar todas as fotos" }),
     ).not.toBeInTheDocument();
 
-    expect(api.get).toHaveBeenCalledWith("/api/arvores", {
-      params: { cadastrado_por: "user-77" },
+    expect(api.get).toHaveBeenCalledWith("/api/arvores");
+  });
+
+  it("inclui árvores em que o usuário é monitor ou responsável legal, além das que cadastrou", async () => {
+    salvarUsuarioLogado(usuarioLogado({ id: "user-77", role: "user" }));
+    configurarApiUsuario({
+      arvores: [
+        {
+          id: 2,
+          nome_crianca: "Cesinha",
+          especie: "Ypê Roxo",
+          escola: "EE Y",
+          cadastrado_por: "outro-user",
+          id_monitor: 5,
+          id_responsavel_legal: null,
+        },
+        {
+          id: 3,
+          nome_crianca: "Bia",
+          especie: "Ypê Branco",
+          escola: "EE Z",
+          cadastrado_por: "outro-user",
+          id_monitor: null,
+          id_responsavel_legal: 8,
+        },
+        {
+          id: 4,
+          nome_crianca: "Duda",
+          especie: "Ypê Amarelo",
+          escola: "EE W",
+          cadastrado_por: "outro-user",
+          id_monitor: 99,
+          id_responsavel_legal: null,
+        },
+      ],
+      monitores: [{ id: 5, nome: "Ana", user_id: "user-77" }],
+      responsaveis: [{ id: 8, nome: "Ana", user_id: "user-77" }],
     });
+
+    renderPerfil();
+
+    await waitFor(() => expect(screen.getByText("Cesinha")).toBeInTheDocument());
+    expect(screen.getByText("Bia")).toBeInTheDocument();
+    expect(screen.queryByText("Duda")).not.toBeInTheDocument();
   });
 
   it("abre o formulário de cadastrar árvore no container central", async () => {
@@ -505,9 +612,7 @@ describe("Perfil - visão usuário comum", () => {
     configurarApiUsuario();
 
     renderPerfil();
-    await waitFor(() =>
-      expect(api.get).toHaveBeenCalledWith("/api/arvores", expect.anything()),
-    );
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
 
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar árvore" }));
 
@@ -524,7 +629,7 @@ describe("Perfil - visão usuário comum", () => {
     });
 
     renderPerfil();
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores", expect.anything()));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
 
     await userEvent.click(screen.getByRole("button", { name: "Buscar suas fotos" }));
 

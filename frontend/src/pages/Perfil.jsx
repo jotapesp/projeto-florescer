@@ -9,6 +9,7 @@ import FormularioEnviarFoto from "../components/FormularioEnviarFoto";
 import FormularioPost from "../components/FormularioPost";
 import PainelDireito from "../components/PainelDireito";
 import PopupVinculoPessoa from "../components/PopupVinculoPessoa";
+import DetalheVinculosUsuario from "../components/DetalheVinculosUsuario";
 import { useFecharComEsc } from "../hooks/useFecharComEsc";
 import CadastroArvore from "./CadastroArvore";
 
@@ -21,6 +22,23 @@ function IconePessoa() {
       className="h-5 w-5"
     >
       <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.2-8 5v1a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1c0-2.8-3.6-5-8-5Z" />
+    </svg>
+  );
+}
+
+function IconeUsuarios() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+    >
+      <circle cx="9" cy="7" r="3" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 20v-1c0-2.8 2.7-5 6-5s6 2.2 6 5v1" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16 5.5a3 3 0 0 1 0 5.8M21 20v-1c0-2.3-1.8-4.2-4.3-4.8" />
     </svg>
   );
 }
@@ -208,6 +226,34 @@ function ListaConsentimentosPendentes({ arvores, confirmandoId, onConfirmar }) {
   );
 }
 
+function ListaUsuarios({ usuarios, onSelecionar }) {
+  if (usuarios.length === 0) {
+    return <p className="text-forest-600">Nenhum usuário cadastrado.</p>;
+  }
+
+  return (
+    <ul className="flex flex-col divide-y divide-forest-100 rounded-xl border border-forest-200 bg-white">
+      {usuarios.map((usuario) => (
+        <li key={usuario.id}>
+          <button
+            type="button"
+            onClick={() => onSelecionar(usuario)}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-forest-50"
+          >
+            <div>
+              <p className="font-medium text-forest-900">
+                {usuario.user_metadata?.nome} {usuario.user_metadata?.sobrenome}
+              </p>
+              <p className="text-sm text-forest-600">{usuario.email}</p>
+            </div>
+            <span className="text-sm text-forest-500">Editar vínculos →</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PainelAdmin() {
   const [arvores, setArvores] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -237,6 +283,10 @@ function PainelAdmin() {
   const [vinculoMonitor, setVinculoMonitor] = useState(null);
   const [vinculoResponsavel, setVinculoResponsavel] = useState(null);
   const [popupVinculo, setPopupVinculo] = useState(null);
+
+  const [usuarios, setUsuarios] = useState([]);
+  const [carregandoUsuarios, setCarregandoUsuarios] = useState(false);
+  const [usuarioSelecionado, setUsuarioSelecionado] = useState(null);
 
   useFecharComEsc(
     painelAtivo !== null && popupVinculo === null,
@@ -286,6 +336,22 @@ function PainelAdmin() {
     } finally {
       setCarregandoConsentimentos(false);
     }
+  }
+
+  async function abrirUsuarios() {
+    setVisaoCentral("usuarios");
+    setCarregandoUsuarios(true);
+    try {
+      const res = await api.get("/api/admin/usuarios");
+      setUsuarios(res.data.dados ?? []);
+    } finally {
+      setCarregandoUsuarios(false);
+    }
+  }
+
+  function selecionarUsuario(usuario) {
+    setUsuarioSelecionado(usuario);
+    setPainelAtivo("detalhe-usuario");
   }
 
   async function confirmarConsentimento(arvoreId) {
@@ -392,6 +458,13 @@ function PainelAdmin() {
           showPlus={false}
         />
         <IconButton
+          icon={<IconeUsuarios />}
+          label="Usuários"
+          onClick={abrirUsuarios}
+          active={visaoCentral === "usuarios"}
+          showPlus={false}
+        />
+        <IconButton
           icon={<IconeArvore />}
           label="Cadastrar árvore"
           onClick={() => setVisaoCentral("cadastrar-arvore")}
@@ -455,6 +528,19 @@ function PainelAdmin() {
             )}
           </section>
         )}
+
+        {visaoCentral === "usuarios" && (
+          <section>
+            <h2 className="mb-3 text-lg font-semibold text-forest-800">
+              Usuários cadastrados
+            </h2>
+            {carregandoUsuarios ? (
+              <Loading />
+            ) : (
+              <ListaUsuarios usuarios={usuarios} onSelecionar={selecionarUsuario} />
+            )}
+          </section>
+        )}
       </div>
 
       <PainelDireito
@@ -464,7 +550,9 @@ function PainelAdmin() {
             ? "Cadastrar novo usuário"
             : painelAtivo === "criar-post"
               ? "Novo post"
-              : "Enviar foto"
+              : painelAtivo === "detalhe-usuario"
+                ? `${usuarioSelecionado?.user_metadata?.nome ?? ""} ${usuarioSelecionado?.user_metadata?.sobrenome ?? ""}`.trim()
+                : "Enviar foto"
         }
         onFechar={() => setPainelAtivo(null)}
       >
@@ -598,6 +686,10 @@ function PainelAdmin() {
             onCancelar={() => setPainelAtivo(null)}
           />
         )}
+
+        {painelAtivo === "detalhe-usuario" && usuarioSelecionado && (
+          <DetalheVinculosUsuario usuarioId={usuarioSelecionado.id} />
+        )}
       </PainelDireito>
     </div>
   );
@@ -616,9 +708,32 @@ function PainelUsuario({ usuarioId }) {
   useFecharComEsc(painelAtivo !== null, () => setPainelAtivo(null));
 
   useEffect(() => {
-    api
-      .get("/api/arvores", { params: { cadastrado_por: usuarioId } })
-      .then((res) => setArvores(res.data.arvores ?? []))
+    setCarregando(true);
+    Promise.all([
+      api.get("/api/arvores"),
+      api.get("/api/monitores"),
+      api.get("/api/responsaveis"),
+    ])
+      .then(([resArvores, resMonitores, resResponsaveis]) => {
+        const todas = resArvores.data.arvores ?? [];
+        const monitores = resMonitores.data.dados ?? [];
+        const responsaveis = resResponsaveis.data.dados ?? [];
+
+        const minhaLinhaMonitor = monitores.find((m) => m.user_id === usuarioId);
+        const minhaLinhaResponsavel = responsaveis.find(
+          (r) => r.user_id === usuarioId,
+        );
+
+        setArvores(
+          todas.filter(
+            (arvore) =>
+              arvore.cadastrado_por === usuarioId ||
+              (minhaLinhaMonitor && arvore.id_monitor === minhaLinhaMonitor.id) ||
+              (minhaLinhaResponsavel &&
+                arvore.id_responsavel_legal === minhaLinhaResponsavel.id),
+          ),
+        );
+      })
       .finally(() => setCarregando(false));
   }, [usuarioId]);
 
@@ -668,7 +783,7 @@ function PainelUsuario({ usuarioId }) {
         {visaoCentral === "inicio" && (
           <section>
             <h2 className="mb-3 text-lg font-semibold text-forest-800">
-              Árvores que você cadastrou
+              Minhas árvores
             </h2>
             {carregando ? <Loading /> : <ListaArvores arvores={arvores} />}
           </section>
