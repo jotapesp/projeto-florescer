@@ -15,7 +15,13 @@ def test_cadastrar_usuario_como_admin_sucesso(client, fake_supabase):
 
     res = client.post(
         "/api/admin/usuarios",
-        json={"email": "novo@florescer.com", "password": "senha123", "role": "user"},
+        json={
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            "role": "user",
+            "nome": "Ely",
+            "sobrenome": "Jr",
+        },
         headers={"x-usuario-id": "admin-1"},
     )
 
@@ -24,9 +30,66 @@ def test_cadastrar_usuario_como_admin_sucesso(client, fake_supabase):
     assert body["id"] == "novo-1"
     assert "novo@florescer.com" in body["mensagem"]
 
+    # regressão: nome/sobrenome precisam ir em "user_metadata" (chave de
+    # primeiro nível), não em "options.data" — esse último é o formato do
+    # sign_up() client-side, e a Admin API do Supabase o ignora silenciosamente.
     fake_supabase.auth.admin.create_user.assert_called_once_with(
-        {"email": "novo@florescer.com", "password": "senha123", "email_confirm": True}
+        {
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            "email_confirm": True,
+            "user_metadata": {"nome": "Ely", "sobrenome": "Jr"},
+        }
     )
+
+
+def test_cadastrar_usuario_sem_nome_e_sobrenome_usa_none_no_metadata(
+    client, fake_supabase
+):
+    """nome/sobrenome são opcionais no schema — a obrigatoriedade de
+    preencher ao menos o nome é responsabilidade do frontend."""
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-4")
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={"email": "novo@florescer.com", "password": "senha123"},
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    fake_supabase.auth.admin.create_user.assert_called_once_with(
+        {
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            "email_confirm": True,
+            "user_metadata": {"nome": None, "sobrenome": None},
+        }
+    )
+
+
+def test_cadastrar_usuario_com_nome_e_sobrenome_null_explicito_nao_quebra(
+    client, fake_supabase
+):
+    """Regressão: nome/sobrenome tipados como `str = None` (sem Optional)
+    aceitavam o campo omitido, mas quebravam com 422 se `null` viesse
+    explícito no corpo — exatamente o que um front que manda
+    `sobrenome: sobrenome || null` faz."""
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    _configurar_create_user(fake_supabase, novo_id="novo-5")
+
+    res = client.post(
+        "/api/admin/usuarios",
+        json={
+            "email": "novo@florescer.com",
+            "password": "senha123",
+            "nome": None,
+            "sobrenome": None,
+        },
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
 
 
 def test_cadastrar_usuario_com_role_admin_atualiza_perfil(client, fake_supabase):

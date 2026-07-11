@@ -335,7 +335,11 @@ async def cadastrar_usuario(
         resposta_auth = supabase_admin.auth.admin.create_user({
             "email": dados.email,
             "password": dados.password,
-            "email_confirm": True
+            "email_confirm": True,
+            "user_metadata": {
+                "nome": dados.nome,
+                "sobrenome": dados.sobrenome,
+            }
         })
 
         if dados.role == "admin":
@@ -486,14 +490,18 @@ async def login(dados: LoginSchema):
             detail=f"Falha na autenticação: E-mail ou senha incorretos."
         )
     
-@app.get("/api/{usuario_id}/email")
-async def buscar_email_usuario(    
+@app.get("/api/{usuario_id}/dados")
+async def buscar_usuario(    
     usuario_id: str,
     x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")
 ):
     try:
         resposta = supabase.auth.admin.get_user_by_id(usuario_id)
-        return {"email": resposta.user.email}
+        metadata = resposta.user.user_metadata or {}
+        return {"email": resposta.user.email,
+                "nome": metadata.get("nome"),
+                "sobrenome": metadata.get("sobrenome")
+            }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao buscar usuário: {str(e)}")
     

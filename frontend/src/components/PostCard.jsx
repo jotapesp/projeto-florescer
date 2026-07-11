@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import Lightbox from "./Lightbox";
+import { nomeExibicao } from "../utils/nomeExibicao";
 
 function IconeEditar() {
   return (
@@ -43,7 +44,7 @@ function IconeApagar() {
 export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
   const [imagens, setImagens] = useState([]);
   const [imagemAmpliada, setImagemAmpliada] = useState(null);
-  const [autorEmail, setAutorEmail] = useState(null);
+  const [autorNome, setAutorNome] = useState(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -62,9 +63,9 @@ export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
     if (!post.autor) return undefined;
     let cancelado = false;
     api
-      .get(`/api/${post.autor}/email`)
+      .get(`/api/${post.autor}/dados`)
       .then((res) => {
-        if (!cancelado) setAutorEmail(res.data.email);
+        if (!cancelado) setAutorNome(nomeExibicao(res.data));
       })
       .catch(() => {});
     return () => {
@@ -141,7 +142,7 @@ export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
       )}
 
       <p className="mt-4 text-right text-xs text-forest-500">
-        por: {autorEmail ?? "..."} data: {dataFormatada}
+        por: {autorNome ?? "..."} data: {dataFormatada}
       </p>
 
       {imagemAmpliada && (

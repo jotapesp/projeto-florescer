@@ -1,6 +1,6 @@
 # Testes
 
-**295 testes automatizados** no total — 112 no backend (pytest), 183 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
+**313 testes automatizados** no total — 118 no backend (pytest), 195 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
 
 ## Backend — `backend/tests/` (pytest)
 
@@ -68,8 +68,9 @@ frontend/tests/
 │                 # PainelLocalizacaoManual
 ├── context/      # AuthContext
 ├── services/     # api.js (interceptor)
-└── pages/        # Home, TodasArvores, Login, DetalheArvore, Perfil, CadastroArvore,
-                  # EditarArvore, SobreProjeto
+├── pages/        # Home, TodasArvores, Login, DetalheArvore, Perfil, CadastroArvore,
+│                 # EditarArvore, SobreProjeto
+└── utils/        # nomeExibicao
 ```
 
 ## O que não é coberto

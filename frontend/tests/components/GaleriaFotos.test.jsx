@@ -55,13 +55,15 @@ describe("GaleriaFotos", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("repassa cadastrado_por da foto pro Lightbox buscar o e-mail de quem postou", async () => {
-    api.get.mockResolvedValueOnce({ data: { email: "ana@florescer.com" } });
+  it("repassa cadastrado_por da foto pro Lightbox buscar os dados de quem postou", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { email: "ana@florescer.com", nome: null, sobrenome: null },
+    });
 
     render(<GaleriaFotos fotos={fotos} />);
     await userEvent.click(screen.getByAltText("Mutirão de plantio"));
 
-    expect(api.get).toHaveBeenCalledWith("/api/user-abc/email");
+    expect(api.get).toHaveBeenCalledWith("/api/user-abc/dados");
     await waitFor(() =>
       expect(
         screen.getByText("Publicado por ana@florescer.com"),

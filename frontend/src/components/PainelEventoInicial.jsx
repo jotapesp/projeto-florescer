@@ -1,21 +1,22 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import PainelEvento, { CampoInfo } from "./PainelEvento";
+import { nomeExibicao } from "../utils/nomeExibicao";
 
 function formatarData(data) {
   return data ? new Date(data).toLocaleDateString("pt-BR") : null;
 }
 
 export default function PainelEventoInicial({ arvore, onClose }) {
-  const [autorEmail, setAutorEmail] = useState(null);
+  const [autorNome, setAutorNome] = useState(null);
 
   useEffect(() => {
     if (!arvore.cadastrado_por) return undefined;
     let cancelado = false;
     api
-      .get(`/api/${arvore.cadastrado_por}/email`)
+      .get(`/api/${arvore.cadastrado_por}/dados`)
       .then((res) => {
-        if (!cancelado) setAutorEmail(res.data.email);
+        if (!cancelado) setAutorNome(nomeExibicao(res.data));
       })
       .catch(() => {});
     return () => {
@@ -40,7 +41,7 @@ export default function PainelEventoInicial({ arvore, onClose }) {
       <CampoInfo label="Plantio" valor={formatarData(arvore.data_plantio)} />
       <CampoInfo label="Local de destino" valor={arvore.local_destino} />
       <CampoInfo label="Coordenadas" valor={coordenadas} />
-      <CampoInfo label="Cadastrada por" valor={autorEmail} />
+      <CampoInfo label="Cadastrada por" valor={autorNome} />
       <CampoInfo label="Cadastrada em" valor={formatarData(arvore.created_at)} />
     </PainelEvento>
   );

@@ -61,8 +61,10 @@ describe("PainelHistorico", () => {
     expect(screen.queryByText("Registrado em")).not.toBeInTheDocument();
   });
 
-  it("resolve o e-mail de quem registrou", async () => {
-    api.get.mockResolvedValueOnce({ data: { email: "user@florescer.com" } });
+  it("resolve o e-mail de quem registrou (sem nome/sobrenome)", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { email: "user@florescer.com", nome: null, sobrenome: null },
+    });
 
     render(
       <PainelHistorico
@@ -71,9 +73,26 @@ describe("PainelHistorico", () => {
       />,
     );
 
-    expect(api.get).toHaveBeenCalledWith("/api/user-9/email");
+    expect(api.get).toHaveBeenCalledWith("/api/user-9/dados");
     await waitFor(() =>
       expect(screen.getByText("user@florescer.com")).toBeInTheDocument(),
+    );
+  });
+
+  it("mostra nome e sobrenome de quem registrou quando ambos existem", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { email: "user@florescer.com", nome: "João", sobrenome: "Pedro" },
+    });
+
+    render(
+      <PainelHistorico
+        evento={{ etapa: "estufa", registrado_por: "user-9" }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("João Pedro")).toBeInTheDocument(),
     );
   });
 

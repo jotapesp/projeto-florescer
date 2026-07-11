@@ -16,13 +16,18 @@ const post = {
   created_at: "2026-07-01T12:00:00",
 };
 
-function configurarApi({ imagens = [], email = "autor@florescer.com" } = {}) {
+function configurarApi({
+  imagens = [],
+  email = "autor@florescer.com",
+  nome = null,
+  sobrenome = null,
+} = {}) {
   api.get.mockImplementation((url) => {
     if (url === "/api/posts/5/imagens") {
       return Promise.resolve({ data: { imagens } });
     }
-    if (url === "/api/user-1/email") {
-      return Promise.resolve({ data: { email } });
+    if (url === "/api/user-1/dados") {
+      return Promise.resolve({ data: { email, nome, sobrenome } });
     }
     return Promise.reject(new Error(`URL inesperada: ${url}`));
   });
@@ -63,7 +68,7 @@ describe("PostCard", () => {
     expect(screen.queryByAltText("Imagem do post")).not.toBeInTheDocument();
   });
 
-  it("mostra 'por: <e-mail> data: <data>' alinhado à direita no final do card", async () => {
+  it("mostra 'por: <e-mail> data: <data>' quando não há nome/sobrenome", async () => {
     configurarApi({ email: "milton@florescer.com" });
 
     render(<PostCard post={post} isAdmin={false} />);
@@ -73,7 +78,35 @@ describe("PostCard", () => {
         screen.getByText("por: milton@florescer.com data: 01/07/2026"),
       ).toBeInTheDocument(),
     );
-    expect(api.get).toHaveBeenCalledWith("/api/user-1/email");
+    expect(api.get).toHaveBeenCalledWith("/api/user-1/dados");
+  });
+
+  it("mostra nome e sobrenome no lugar do e-mail quando ambos existem", async () => {
+    configurarApi({
+      email: "milton@florescer.com",
+      nome: "Milton",
+      sobrenome: "Pinheiro",
+    });
+
+    render(<PostCard post={post} isAdmin={false} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("por: Milton Pinheiro data: 01/07/2026"),
+      ).toBeInTheDocument(),
+    );
+  });
+
+  it("mostra só o nome quando não há sobrenome", async () => {
+    configurarApi({ email: "milton@florescer.com", nome: "Milton" });
+
+    render(<PostCard post={post} isAdmin={false} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("por: Milton data: 01/07/2026"),
+      ).toBeInTheDocument(),
+    );
   });
 
   it("não mostra botões de editar/apagar pra quem não é admin", async () => {

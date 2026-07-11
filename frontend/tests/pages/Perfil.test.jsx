@@ -135,6 +135,8 @@ describe("Perfil - visão admin", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
 
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar usuário" }));
+    await userEvent.type(screen.getByLabelText("Nome"), "Ely");
+    await userEvent.type(screen.getByLabelText("Sobrenome (opcional)"), "Jr");
     await userEvent.type(screen.getByLabelText("E-mail"), "novo@florescer.com");
     await userEvent.type(screen.getByLabelText("Senha"), "senha123");
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar" }));
@@ -148,6 +150,38 @@ describe("Perfil - visão admin", () => {
       email: "novo@florescer.com",
       password: "senha123",
       role: "user",
+      nome: "Ely",
+      sobrenome: "Jr",
+    });
+  });
+
+  it("cadastra usuário sem sobrenome, enviando null", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin();
+    api.post.mockResolvedValueOnce({
+      data: { mensagem: "Usuário novo@florescer.com cadastrado com sucesso!" },
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar usuário" }));
+    await userEvent.type(screen.getByLabelText("Nome"), "Ely");
+    await userEvent.type(screen.getByLabelText("E-mail"), "novo@florescer.com");
+    await userEvent.type(screen.getByLabelText("Senha"), "senha123");
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Usuário novo@florescer.com cadastrado com sucesso!"),
+      ).toBeInTheDocument(),
+    );
+    expect(api.post).toHaveBeenCalledWith("/api/admin/usuarios", {
+      email: "novo@florescer.com",
+      password: "senha123",
+      role: "user",
+      nome: "Ely",
+      sobrenome: null,
     });
   });
 

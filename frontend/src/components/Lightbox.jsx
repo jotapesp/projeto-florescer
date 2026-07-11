@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
+import { nomeExibicao } from "../utils/nomeExibicao";
 
 export default function Lightbox({ src, alt, legenda, cadastradoPor, onClose }) {
   const [autor, setAutor] = useState(null);
@@ -18,9 +19,9 @@ export default function Lightbox({ src, alt, legenda, cadastradoPor, onClose }) 
 
     let cancelado = false;
     api
-      .get(`/api/${cadastradoPor}/email`)
+      .get(`/api/${cadastradoPor}/dados`)
       .then((res) => {
-        if (!cancelado) setAutor(res.data.email);
+        if (!cancelado) setAutor(nomeExibicao(res.data));
       })
       .catch(() => {});
 

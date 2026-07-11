@@ -66,3 +66,71 @@ def test_login_nao_reutiliza_client_administrativo(client, fake_supabase, fake_c
 
     fake_client_login.auth.sign_in_with_password.assert_called_once()
     fake_supabase.auth.sign_in_with_password.assert_not_called()
+
+
+def test_buscar_usuario_retorna_email_nome_e_sobrenome(client, fake_supabase):
+    fake_supabase.auth.admin.get_user_by_id.return_value = SimpleNamespace(
+        user=SimpleNamespace(
+            email="ely@florescer.com",
+            user_metadata={"nome": "Ely", "sobrenome": "Jr"},
+        )
+    )
+
+    res = client.get(
+        "/api/user-1/dados", headers={"x-usuario-id": "quem-pede"}
+    )
+
+    assert res.status_code == 200
+    assert res.json() == {
+        "email": "ely@florescer.com",
+        "nome": "Ely",
+        "sobrenome": "Jr",
+    }
+
+
+def test_buscar_usuario_sem_nome_no_metadata_retorna_none(client, fake_supabase):
+    """Usuários criados antes do nome/sobrenome existirem não têm essas
+    chaves no user_metadata — a rota deve devolver None, não quebrar."""
+    fake_supabase.auth.admin.get_user_by_id.return_value = SimpleNamespace(
+        user=SimpleNamespace(email="antigo@florescer.com", user_metadata={})
+    )
+
+    res = client.get(
+        "/api/user-2/dados", headers={"x-usuario-id": "quem-pede"}
+    )
+
+    assert res.status_code == 200
+    assert res.json() == {
+        "email": "antigo@florescer.com",
+        "nome": None,
+        "sobrenome": None,
+    }
+
+
+def test_buscar_usuario_com_user_metadata_none_nao_quebra(client, fake_supabase):
+    """Regressão: user_metadata pode vir None (não só {}) da API do Supabase
+    — sem o `or {}`, chamar .get() nele quebraria com AttributeError."""
+    fake_supabase.auth.admin.get_user_by_id.return_value = SimpleNamespace(
+        user=SimpleNamespace(email="antigo@florescer.com", user_metadata=None)
+    )
+
+    res = client.get(
+        "/api/user-4/dados", headers={"x-usuario-id": "quem-pede"}
+    )
+
+    assert res.status_code == 200
+    assert res.json() == {
+        "email": "antigo@florescer.com",
+        "nome": None,
+        "sobrenome": None,
+    }
+
+
+def test_buscar_usuario_erro_retorna_500(client, fake_supabase):
+    fake_supabase.auth.admin.get_user_by_id.side_effect = Exception("não encontrado")
+
+    res = client.get(
+        "/api/user-3/dados", headers={"x-usuario-id": "quem-pede"}
+    )
+
+    assert res.status_code == 500

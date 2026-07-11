@@ -68,8 +68,10 @@ describe("Lightbox", () => {
     expect(screen.getByText("Mutirão de plantio")).toBeInTheDocument();
   });
 
-  it("busca e mostra o e-mail de quem postou quando cadastradoPor é fornecido", async () => {
-    api.get.mockResolvedValueOnce({ data: { email: "ana@florescer.com" } });
+  it("busca e mostra o e-mail de quem postou quando não há nome/sobrenome", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { email: "ana@florescer.com", nome: null, sobrenome: null },
+    });
 
     render(
       <Lightbox
@@ -80,9 +82,47 @@ describe("Lightbox", () => {
       />,
     );
 
-    expect(api.get).toHaveBeenCalledWith("/api/user-abc/email");
+    expect(api.get).toHaveBeenCalledWith("/api/user-abc/dados");
     await waitFor(() =>
       expect(screen.getByText("Publicado por ana@florescer.com")).toBeInTheDocument(),
+    );
+  });
+
+  it("mostra nome e sobrenome quando ambos existem", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { email: "ana@florescer.com", nome: "Ana", sobrenome: "Silva" },
+    });
+
+    render(
+      <Lightbox
+        src="https://x/foto.jpg"
+        alt="Foto"
+        cadastradoPor="user-abc"
+        onClose={vi.fn()}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Publicado por Ana Silva")).toBeInTheDocument(),
+    );
+  });
+
+  it("mostra só o nome quando não há sobrenome", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { email: "ana@florescer.com", nome: "Ana", sobrenome: null },
+    });
+
+    render(
+      <Lightbox
+        src="https://x/foto.jpg"
+        alt="Foto"
+        cadastradoPor="user-abc"
+        onClose={vi.fn()}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Publicado por Ana")).toBeInTheDocument(),
     );
   });
 

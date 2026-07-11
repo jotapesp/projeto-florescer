@@ -166,6 +166,8 @@ function PainelAdmin() {
   const [visaoCentral, setVisaoCentral] = useState("inicio");
   const [painelAtivo, setPainelAtivo] = useState(null);
 
+  const [nome, setNome] = useState("");
+  const [sobrenome, setSobrenome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [role, setRole] = useState("user");
@@ -215,8 +217,12 @@ function PainelAdmin() {
         email,
         password: senha,
         role,
+        nome,
+        sobrenome: sobrenome || null,
       });
       setMensagem(res.data.mensagem);
+      setNome("");
+      setSobrenome("");
       setEmail("");
       setSenha("");
       setRole("user");
@@ -323,6 +329,25 @@ function PainelAdmin() {
       >
         {painelAtivo === "cadastrar-usuario" && (
           <form onSubmit={handleCriarUsuario} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
+              Nome
+              <input
+                required
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                className="rounded-lg border border-forest-200 px-3 py-2 outline-none focus:border-forest-500 focus:ring-2 focus:ring-forest-200"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
+              Sobrenome (opcional)
+              <input
+                value={sobrenome}
+                onChange={(e) => setSobrenome(e.target.value)}
+                className="rounded-lg border border-forest-200 px-3 py-2 outline-none focus:border-forest-500 focus:ring-2 focus:ring-forest-200"
+              />
+            </label>
+
             <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">
               E-mail
               <input

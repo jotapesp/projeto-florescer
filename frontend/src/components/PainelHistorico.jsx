@@ -2,21 +2,22 @@ import { useEffect, useState } from "react";
 import api from "../services/api";
 import PainelEvento, { CampoInfo } from "./PainelEvento";
 import { ETAPA_LABEL } from "../constants/etapas";
+import { nomeExibicao } from "../utils/nomeExibicao";
 
 function formatarData(data) {
   return data ? new Date(data).toLocaleDateString("pt-BR") : null;
 }
 
 export default function PainelHistorico({ evento, onClose }) {
-  const [autorEmail, setAutorEmail] = useState(null);
+  const [autorNome, setAutorNome] = useState(null);
 
   useEffect(() => {
     if (!evento.registrado_por) return undefined;
     let cancelado = false;
     api
-      .get(`/api/${evento.registrado_por}/email`)
+      .get(`/api/${evento.registrado_por}/dados`)
       .then((res) => {
-        if (!cancelado) setAutorEmail(res.data.email);
+        if (!cancelado) setAutorNome(nomeExibicao(res.data));
       })
       .catch(() => {});
     return () => {
@@ -39,7 +40,7 @@ export default function PainelHistorico({ evento, onClose }) {
       {dataRegistro && dataRegistro !== dataEvento && (
         <CampoInfo label="Registrado em" valor={dataRegistro} />
       )}
-      <CampoInfo label="Registrado por" valor={autorEmail} />
+      <CampoInfo label="Registrado por" valor={autorNome} />
     </PainelEvento>
   );
 }

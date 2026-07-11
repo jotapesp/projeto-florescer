@@ -25,8 +25,10 @@ const arvoreCompleta = {
 };
 
 describe("PainelEventoInicial", () => {
-  it("mostra todos os campos preenchidos e resolve o e-mail de quem cadastrou", async () => {
-    api.get.mockResolvedValueOnce({ data: { email: "milton@florescer.com" } });
+  it("mostra todos os campos preenchidos e resolve o e-mail de quem cadastrou (sem nome/sobrenome)", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { email: "milton@florescer.com", nome: null, sobrenome: null },
+    });
 
     render(<PainelEventoInicial arvore={arvoreCompleta} onClose={vi.fn()} />);
 
@@ -37,9 +39,21 @@ describe("PainelEventoInicial", () => {
     expect(screen.getByText("Praça Central")).toBeInTheDocument();
     expect(screen.getByText("-20.123456, -52.123456")).toBeInTheDocument();
 
-    expect(api.get).toHaveBeenCalledWith("/api/user-1/email");
+    expect(api.get).toHaveBeenCalledWith("/api/user-1/dados");
     await waitFor(() =>
       expect(screen.getByText("milton@florescer.com")).toBeInTheDocument(),
+    );
+  });
+
+  it("mostra nome e sobrenome de quem cadastrou quando ambos existem", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { email: "milton@florescer.com", nome: "Milton", sobrenome: "Pinheiro" },
+    });
+
+    render(<PainelEventoInicial arvore={arvoreCompleta} onClose={vi.fn()} />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Milton Pinheiro")).toBeInTheDocument(),
     );
   });
 
