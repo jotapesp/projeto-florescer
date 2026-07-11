@@ -8,6 +8,7 @@ import GaleriaFotos from "../components/GaleriaFotos";
 import FormularioEnviarFoto from "../components/FormularioEnviarFoto";
 import FormularioPost from "../components/FormularioPost";
 import PainelDireito from "../components/PainelDireito";
+import PopupVinculoPessoa from "../components/PopupVinculoPessoa";
 import { useFecharComEsc } from "../hooks/useFecharComEsc";
 import CadastroArvore from "./CadastroArvore";
 
@@ -231,8 +232,16 @@ function PainelAdmin() {
   const [mensagem, setMensagem] = useState(null);
   const [erro, setErro] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  const [avisos, setAvisos] = useState([]);
 
-  useFecharComEsc(painelAtivo !== null, () => setPainelAtivo(null));
+  const [vinculoMonitor, setVinculoMonitor] = useState(null);
+  const [vinculoResponsavel, setVinculoResponsavel] = useState(null);
+  const [popupVinculo, setPopupVinculo] = useState(null);
+
+  useFecharComEsc(
+    painelAtivo !== null && popupVinculo === null,
+    () => setPainelAtivo(null),
+  );
 
   useEffect(() => {
     api
@@ -298,6 +307,7 @@ function PainelAdmin() {
     event.preventDefault();
     setMensagem(null);
     setErro(null);
+    setAvisos([]);
     setEnviando(true);
 
     try {
@@ -307,13 +317,18 @@ function PainelAdmin() {
         role,
         nome,
         sobrenome: sobrenome || null,
+        monitor: vinculoMonitor,
+        responsavel: vinculoResponsavel,
       });
       setMensagem(res.data.mensagem);
+      setAvisos(res.data.avisos ?? []);
       setNome("");
       setSobrenome("");
       setEmail("");
       setSenha("");
       setRole("user");
+      setVinculoMonitor(null);
+      setVinculoResponsavel(null);
     } catch (err) {
       setErro(
         err.response?.data?.detail ?? "Não foi possível cadastrar o usuário.",
@@ -321,6 +336,17 @@ function PainelAdmin() {
     } finally {
       setEnviando(false);
     }
+  }
+
+  function resumoVinculo(vinculo) {
+    if (!vinculo) return null;
+    if (vinculo.associar_existente_id != null) {
+      return "Será associado a um já cadastrado";
+    }
+    if (vinculo.arvore_ids && vinculo.arvore_ids.length > 0) {
+      return `${vinculo.arvore_ids.length} árvore(s) vinculada(s) agora`;
+    }
+    return "Será associado mais tarde";
   }
 
   return (
@@ -497,7 +523,40 @@ function PainelAdmin() {
               </select>
             </label>
 
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setPopupVinculo("monitor")}
+                className="rounded-lg border border-forest-300 px-3 py-2 text-left text-sm font-semibold text-forest-700 transition hover:bg-forest-100"
+              >
+                {vinculoMonitor ? "Editar vínculo de monitor" : "Marcar como monitor"}
+              </button>
+              {vinculoMonitor && (
+                <p className="text-sm text-forest-600">{resumoVinculo(vinculoMonitor)}</p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setPopupVinculo("responsavel")}
+                className="rounded-lg border border-forest-300 px-3 py-2 text-left text-sm font-semibold text-forest-700 transition hover:bg-forest-100"
+              >
+                {vinculoResponsavel
+                  ? "Editar vínculo de responsável legal"
+                  : "Marcar como responsável legal"}
+              </button>
+              {vinculoResponsavel && (
+                <p className="text-sm text-forest-600">{resumoVinculo(vinculoResponsavel)}</p>
+              )}
+            </div>
+
             {mensagem && <p className="text-sm text-forest-700">{mensagem}</p>}
+            {avisos.length > 0 && (
+              <ul className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                {avisos.map((aviso, indice) => (
+                  <li key={indice}>{aviso}</li>
+                ))}
+              </ul>
+            )}
             {erro && <p className="text-sm text-red-600">{erro}</p>}
 
             <button
@@ -509,6 +568,18 @@ function PainelAdmin() {
             </button>
           </form>
         )}
+
+        <PopupVinculoPessoa
+          papel={popupVinculo}
+          aberto={popupVinculo !== null}
+          vinculoAtual={popupVinculo === "monitor" ? vinculoMonitor : vinculoResponsavel}
+          onConfirmar={(vinculo) => {
+            if (popupVinculo === "monitor") setVinculoMonitor(vinculo);
+            else setVinculoResponsavel(vinculo);
+            setPopupVinculo(null);
+          }}
+          onFechar={() => setPopupVinculo(null)}
+        />
 
         {painelAtivo === "enviar-foto" && (
           <FormularioEnviarFoto

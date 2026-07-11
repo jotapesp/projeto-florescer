@@ -37,9 +37,23 @@ function configurarApiAdmin({
   todasFotos = [],
   minhasFotos = [],
   consentimentosPendentes = [],
+  arvoresSemMonitor = [],
+  arvoresSemResponsavel = [],
+  monitoresDisponiveis = [],
+  responsaveisDisponiveis = [],
 } = {}) {
-  api.get.mockImplementation((url) => {
-    if (url === "/api/arvores") return Promise.resolve({ data: { arvores } });
+  api.get.mockImplementation((url, config) => {
+    if (url === "/api/arvores") {
+      if (config?.params?.sem_monitor)
+        return Promise.resolve({ data: { arvores: arvoresSemMonitor } });
+      if (config?.params?.sem_responsavel)
+        return Promise.resolve({ data: { arvores: arvoresSemResponsavel } });
+      return Promise.resolve({ data: { arvores } });
+    }
+    if (url === "/api/monitores")
+      return Promise.resolve({ data: { dados: monitoresDisponiveis } });
+    if (url === "/api/responsaveis")
+      return Promise.resolve({ data: { dados: responsaveisDisponiveis } });
     if (url === "/api/admin/galeria")
       return Promise.resolve({ data: { fotos: todasFotos } });
     if (url === "/api/galeria") return Promise.resolve({ data: { fotos: minhasFotos } });
@@ -162,7 +176,103 @@ describe("Perfil - visão admin", () => {
       role: "user",
       nome: "Ely",
       sobrenome: "Jr",
+      monitor: null,
+      responsavel: null,
     });
+  });
+
+  it("marca vínculo de monitor pelo caminho 'vincular agora' e envia no cadastro", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      arvoresSemMonitor: [{ id: 1, nome_crianca: "Ely", especie: "Ypê" }],
+    });
+    api.post.mockResolvedValueOnce({
+      data: { mensagem: "Usuário novo@florescer.com cadastrado com sucesso!" },
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar usuário" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Marcar como monitor" }),
+    );
+
+    await screen.findByText("Ely - Ypê");
+    await userEvent.click(screen.getByText("Ely - Ypê"));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    expect(
+      screen.getByText("1 árvore(s) vinculada(s) agora"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Editar vínculo de monitor" }),
+    ).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Nome"), "Ana");
+    await userEvent.type(screen.getByLabelText("E-mail"), "novo@florescer.com");
+    await userEvent.type(screen.getByLabelText("Senha"), "senha123");
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Usuário novo@florescer.com cadastrado com sucesso!"),
+      ).toBeInTheDocument(),
+    );
+    expect(api.post).toHaveBeenCalledWith("/api/admin/usuarios", {
+      email: "novo@florescer.com",
+      password: "senha123",
+      role: "user",
+      nome: "Ana",
+      sobrenome: null,
+      monitor: { cod_identificacao: null, arvore_ids: [1] },
+      responsavel: null,
+    });
+  });
+
+  it("mostra os avisos devolvidos pela API além da mensagem de sucesso", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin();
+    api.post.mockResolvedValueOnce({
+      data: {
+        mensagem: "Usuário novo@florescer.com cadastrado com sucesso!",
+        avisos: ["Erro ao vincular monitor: árvore 99 não encontrada"],
+      },
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar usuário" }));
+    await userEvent.type(screen.getByLabelText("Nome"), "Ely");
+    await userEvent.type(screen.getByLabelText("E-mail"), "novo@florescer.com");
+    await userEvent.type(screen.getByLabelText("Senha"), "senha123");
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Erro ao vincular monitor: árvore 99 não encontrada"),
+      ).toBeInTheDocument(),
+    );
+  });
+
+  it("cancelar o popup de vínculo não marca nada", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin();
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar usuário" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Marcar como responsável legal" }),
+    );
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/responsaveis", expect.anything()));
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(
+      screen.getByRole("button", { name: "Marcar como responsável legal" }),
+    ).toBeInTheDocument();
   });
 
   it("cadastra usuário sem sobrenome, enviando null", async () => {
@@ -192,6 +302,8 @@ describe("Perfil - visão admin", () => {
       role: "user",
       nome: "Ely",
       sobrenome: null,
+      monitor: null,
+      responsavel: null,
     });
   });
 
