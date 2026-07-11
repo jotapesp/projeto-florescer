@@ -40,6 +40,36 @@ def test_listar_arvores_sem_filtro_nao_chama_eq(client, fake_supabase):
     tabela.eq.assert_not_called()
 
 
+def test_listar_arvores_filtra_sem_monitor(client, fake_supabase):
+    configurar_tabela(fake_supabase, "arvores", [])
+
+    res = client.get("/api/arvores", params={"sem_monitor": True})
+
+    assert res.status_code == 200
+    tabela = fake_supabase.table("arvores")
+    tabela.filter.assert_called_once_with("id_monitor", "is", "null")
+
+
+def test_listar_arvores_filtra_sem_responsavel(client, fake_supabase):
+    configurar_tabela(fake_supabase, "arvores", [])
+
+    res = client.get("/api/arvores", params={"sem_responsavel": True})
+
+    assert res.status_code == 200
+    tabela = fake_supabase.table("arvores")
+    tabela.filter.assert_called_once_with("id_responsavel_legal", "is", "null")
+
+
+def test_listar_arvores_sem_filtro_nao_chama_filter(client, fake_supabase):
+    configurar_tabela(fake_supabase, "arvores", [])
+
+    res = client.get("/api/arvores")
+
+    assert res.status_code == 200
+    tabela = fake_supabase.table("arvores")
+    tabela.filter.assert_not_called()
+
+
 def test_listar_arvores_erro_banco_retorna_500(client, fake_supabase):
     tabela = fake_supabase.table("arvores")
     tabela.execute.side_effect = Exception("conexão recusada")

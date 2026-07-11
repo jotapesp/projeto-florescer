@@ -295,11 +295,18 @@ async def buscar_consentimento(
 
 
 @app.get("/api/arvores")
-async def listar_arvores(cadastrado_por: str = None):
+async def listar_arvores(
+    cadastrado_por: str = None,
+    sem_monitor: bool = None,
+    sem_responsavel: bool = None):
     try:
         query = supabase.table("arvores").select("*")
         if cadastrado_por:
             query = query.eq("cadastrado_por", cadastrado_por)
+        if sem_monitor: 
+            query = query.filter("id_monitor", "is", "null")
+        if sem_responsavel:
+            query = query.filter("id_responsavel_legal", "is", "null")
         banco_response = query.order("created_at", desc=True).execute()
 
         return {
@@ -428,7 +435,83 @@ async def cadastrar_usuario(
         raise http_err
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao criar usuário: {str(e)}")
+
+@app.get("/api/admin/usuarios")
+async def listar_usuarios(
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")
+):
+
+    supabase_admin = supabase
+    try:
+        checa_perfil = supabase_admin.table("perfis").select("role").eq("id", x_usuario_id).execute()
+
+        if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Apenas administradores podem ver os usuários."
+            )
+        banco_response = supabase.auth.admin.list_users()
+        return {"status": "sucesso",
+                "dados": banco_response}
     
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao listar usuários: {str(e)}")
+
+@app.get("/api/monitores")
+async def listar_monitores(
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição"),
+    disponivel: bool = None
+):
+    try:
+        banco_response = None
+        if disponivel:
+            checa_perfil = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+
+            if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+                raise HTTPException(
+                    status_code=403,
+                    detail="Acesso negado: Apenas administradores podem fazer isso."
+                )
+            banco_response = supabase.table("monitores").select("*").filter("user_id", "is", "null").execute()
+        else:
+            banco_response = supabase.table("monitores").select("*").execute()
+        
+        return {"status": "sucesso",
+                "dados": banco_response.data}
+    
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar monitores: {str(e)}")
+
+@app.get("/api/responsaveis")
+async def listar_responsaveis(
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição"),
+    disponivel: bool = None
+):
+    try:
+        banco_response = None
+        if disponivel:
+            checa_perfil = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+
+            if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+                raise HTTPException(
+                    status_code=403,
+                    detail="Acesso negado: Apenas administradores podem fazer isso."
+                )
+            banco_response = supabase.table("responsaveis").select("*").filter("user_id", "is", "null").execute()
+        else:
+            banco_response = supabase.table("responsaveis").select("*").execute()
+        
+        return {"status": "sucesso",
+                "dados": banco_response.data}
+    
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar responsáveis: {str(e)}")
 
 @app.get("/api/admin/galeria")
 async def listar_fotos(

@@ -178,3 +178,57 @@ def test_cadastrar_usuario_email_invalido_retorna_422(client, fake_supabase):
     )
 
     assert res.status_code == 422
+
+
+def test_listar_usuarios_como_admin_sucesso(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    # regressão: list_users() já devolve a lista de usuários diretamente,
+    # não um objeto com atributo `.users` — mockar como lista simples aqui
+    # garante que o teste quebra se main.py tentar acessar `.users` de novo.
+    fake_supabase.auth.admin.list_users.return_value = [
+        {"id": "user-1", "email": "a@florescer.com"},
+        {"id": "user-2", "email": "b@florescer.com"},
+    ]
+
+    res = client.get("/api/admin/usuarios", headers={"x-usuario-id": "admin-1"})
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "sucesso"
+    assert body["dados"] == [
+        {"id": "user-1", "email": "a@florescer.com"},
+        {"id": "user-2", "email": "b@florescer.com"},
+    ]
+
+
+def test_listar_usuarios_sem_ser_admin_retorna_403(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.get("/api/admin/usuarios", headers={"x-usuario-id": "user-comum"})
+
+    assert res.status_code == 403
+    fake_supabase.auth.admin.list_users.assert_not_called()
+
+
+def test_listar_usuarios_sem_perfil_encontrado_retorna_403(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [])
+
+    res = client.get("/api/admin/usuarios", headers={"x-usuario-id": "usuario-inexistente"})
+
+    assert res.status_code == 403
+
+
+def test_listar_usuarios_sem_header_retorna_422(client, fake_supabase):
+    res = client.get("/api/admin/usuarios")
+
+    assert res.status_code == 422
+
+
+def test_listar_usuarios_erro_list_users_retorna_500(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    fake_supabase.auth.admin.list_users.side_effect = Exception("falhou")
+
+    res = client.get("/api/admin/usuarios", headers={"x-usuario-id": "admin-1"})
+
+    assert res.status_code == 500
+    assert "Erro ao listar usuários" in res.json()["detail"]
