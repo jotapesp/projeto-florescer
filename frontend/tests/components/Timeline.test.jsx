@@ -82,6 +82,69 @@ describe("Timeline", () => {
     expect(cardFoto).toHaveTextContent("Dia do plantio");
   });
 
+  it("trunca o comentário em 2 linhas nos cards com e sem foto", () => {
+    render(
+      <Timeline
+        marcos={[
+          {
+            id: "1",
+            tipo: "inicial",
+            data: "2026-01-01T12:00:00",
+            foto: "https://x/foto.jpg",
+            comentario: "Comentário com foto",
+          },
+          {
+            id: "2",
+            tipo: "historico",
+            data: "2026-01-02T12:00:00",
+            comentario: "Comentário sem foto",
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getAllByText("Comentário com foto")[0]).toHaveClass(
+      "line-clamp-2",
+    );
+    expect(screen.getAllByText("Comentário sem foto")[0]).toHaveClass(
+      "line-clamp-2",
+    );
+  });
+
+  it("cards com e sem foto têm a mesma altura total", () => {
+    render(
+      <Timeline
+        marcos={[
+          {
+            id: "1",
+            tipo: "inicial",
+            data: "2026-01-01T12:00:00",
+            foto: "https://x/foto.jpg",
+            comentario: "Com foto",
+          },
+          {
+            id: "2",
+            tipo: "historico",
+            data: "2026-01-02T12:00:00",
+            comentario: "Sem foto",
+          },
+        ]}
+      />,
+    );
+
+    const areaDesktop = screen.getByTestId("timeline-desktop");
+    const cardComFoto = within(areaDesktop)
+      .getByAltText("Com foto")
+      .closest("button");
+    const cardSemFoto = within(areaDesktop)
+      .getByText("Sem foto")
+      .closest("div.border");
+
+    // mesma classe de altura fixa nos dois — desktop usa h-40
+    expect(cardComFoto).toHaveClass("h-40");
+    expect(cardSemFoto).toHaveClass("h-40");
+  });
+
   it("sem foto, mostra só um card com o comentário", () => {
     render(
       <Timeline

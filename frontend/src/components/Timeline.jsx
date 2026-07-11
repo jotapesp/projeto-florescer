@@ -22,22 +22,27 @@ function agruparEmLinhas(itens, porLinha) {
   return linhas;
 }
 
-function CardMarco({ marco, alturaFoto, tamanhoTexto, onAmpliar }) {
+function CardMarco({ marco, alturaCard, alturaFoto, tamanhoTexto, onAmpliar }) {
   // Com foto: card estilo polaroid (foto em cima, comentário como legenda
   // embaixo, dentro da mesma borda). Sem foto: só um card com o comentário.
+  // Os dois usam a mesma altura total (alturaCard) pra ficarem do mesmo
+  // tamanho, e o comentário é truncado em 2 linhas — o texto completo
+  // aparece ao clicar no marco (abre o painel de detalhes).
   if (marco.foto) {
     return (
       <button
         onClick={() => onAmpliar(marco)}
-        className="flex w-full flex-col overflow-hidden rounded-xl border border-forest-200 bg-white text-left shadow-sm transition hover:shadow-md"
+        className={`flex w-full ${alturaCard} flex-col overflow-hidden rounded-xl border border-forest-200 bg-white text-left shadow-sm transition hover:shadow-md`}
       >
         <img
           src={marco.foto}
           alt={marco.comentario || "Foto de acompanhamento"}
-          className={`w-full ${alturaFoto} object-cover`}
+          className={`w-full ${alturaFoto} shrink-0 object-cover`}
         />
         {marco.comentario && (
-          <p className={`px-3 py-2 ${tamanhoTexto} text-forest-600`}>
+          <p
+            className={`line-clamp-2 px-3 py-2 ${tamanhoTexto} text-forest-600`}
+          >
             {marco.comentario}
           </p>
         )}
@@ -47,8 +52,12 @@ function CardMarco({ marco, alturaFoto, tamanhoTexto, onAmpliar }) {
 
   if (marco.comentario) {
     return (
-      <div className="w-full rounded-xl border border-forest-200 bg-white p-3 shadow-sm">
-        <p className={`${tamanhoTexto} text-forest-600`}>{marco.comentario}</p>
+      <div
+        className={`flex w-full ${alturaCard} flex-col justify-center rounded-xl border border-forest-200 bg-white p-3 shadow-sm`}
+      >
+        <p className={`line-clamp-2 ${tamanhoTexto} text-forest-600`}>
+          {marco.comentario}
+        </p>
       </div>
     );
   }
@@ -78,8 +87,9 @@ function MarcoDesktop({ marco, onAmpliar, onSelecionar }) {
       <div className="mt-2 w-28">
         <CardMarco
           marco={marco}
+          alturaCard="h-40"
           alturaFoto="h-28"
-          tamanhoTexto="text-xs"
+          tamanhoTexto="text-[11px]"
           onAmpliar={onAmpliar}
         />
       </div>
@@ -120,8 +130,9 @@ export default function Timeline({ marcos }) {
               <div className="mt-2 w-40">
                 <CardMarco
                   marco={marco}
+                  alturaCard="h-52"
                   alturaFoto="h-40"
-                  tamanhoTexto="text-sm"
+                  tamanhoTexto="text-xs"
                   onAmpliar={setFotoAmpliada}
                 />
               </div>
@@ -176,7 +187,7 @@ export default function Timeline({ marcos }) {
                     marco.id === idUltimoCronologico && (
                       <span
                         data-testid="conector-linha"
-                        className="mt-6 h-12 w-px bg-forest-300"
+                        className="mb-3 mt-6 h-12 w-px bg-forest-300"
                       />
                     )}
                 </div>,
