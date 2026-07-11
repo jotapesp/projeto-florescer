@@ -1,4 +1,5 @@
--- Faz 
+-- cria tabelas monitores e responsaveis. Adiciona colunas na tabela árvores para preencher
+-- lacunas do que já se mantem dado nas planilhas
 CREATE TYPE cond_inicial AS ENUM ('semeada_pelo_aluno', 'adotada_no_tubete', 'adotada_na_germinacao', 'adotada_na_muda');
 
 CREATE TABLE monitores (
