@@ -43,6 +43,7 @@ describe("PopupEditarVinculoPessoa", () => {
     });
 
     expect(screen.getByLabelText("Nome")).toHaveValue("Ana");
+    expect(screen.getByLabelText("Nome")).toBeEnabled();
     expect(screen.getByLabelText("Código de identificação (opcional)")).toHaveValue(
       "COD-5",
     );
@@ -90,15 +91,37 @@ describe("PopupEditarVinculoPessoa", () => {
     expect(screen.getByLabelText("Associar a um já cadastrado")).toBeInTheDocument();
   });
 
-  it("caminho 'vincular agora': exige nome e envia arvore_ids", async () => {
+  it("modo 'ainda não tem vínculo': nome vem travado com o nome do usuário, sem bloquear Confirmar", async () => {
+    api.post.mockResolvedValueOnce({ data: { avisos: [] } });
+    renderPopup({ nomeUsuario: "Ana Silva" });
+
+    // regressão: o campo "Nome" não pode nascer vazio aqui — o admin já
+    // selecionou um usuário que já tem nome, redigitar é redundante e confuso.
+    // Fica travado (não editável) porque esse registro é criado pra essa
+    // pessoa especificamente, então o nome sempre deve bater com o do login.
+    expect(screen.getByLabelText("Nome")).toHaveValue("Ana Silva");
+    expect(screen.getByLabelText("Nome")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/api/admin/usuarios/user-1/vinculos", {
+        monitor: { nome: "Ana Silva", cod_identificacao: null, arvore_ids: [] },
+      }),
+    );
+  });
+
+  it("caminho 'vincular agora': o nome vem travado do usuário e envia arvore_ids", async () => {
     api.post.mockResolvedValueOnce({ data: { avisos: [] } });
     renderPopup({
+      nomeUsuario: "Carlos",
       arvoresElegiveis: [{ id: 3, nome_crianca: "Bia", especie: "Ypê Branco" }],
     });
 
-    expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    expect(screen.getByLabelText("Nome")).toBeDisabled();
+    expect(screen.getByLabelText("Nome")).toHaveValue("Carlos");
 
-    await userEvent.type(screen.getByLabelText("Nome"), "Carlos");
     await userEvent.click(screen.getByRole("checkbox", { name: /Bia/ }));
     await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
 
@@ -109,16 +132,26 @@ describe("PopupEditarVinculoPessoa", () => {
     );
   });
 
+  it("sem nomeUsuario informado, o campo fica vazio e travado, bloqueando Confirmar", () => {
+    renderPopup({
+      arvoresElegiveis: [{ id: 3, nome_crianca: "Bia", especie: "Ypê Branco" }],
+    });
+
+    expect(screen.getByLabelText("Nome")).toBeDisabled();
+    expect(screen.getByLabelText("Nome")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+  });
+
   it("caminho 'associar mais tarde': não mostra árvores e envia sem arvore_ids", async () => {
     api.post.mockResolvedValueOnce({ data: { avisos: [] } });
     renderPopup({
+      nomeUsuario: "Carlos",
       arvoresElegiveis: [{ id: 3, nome_crianca: "Bia", especie: "Ypê Branco" }],
     });
 
     await userEvent.click(screen.getByLabelText("Associar mais tarde"));
     expect(screen.queryByText("Bia - Ypê Branco")).not.toBeInTheDocument();
 
-    await userEvent.type(screen.getByLabelText("Nome"), "Carlos");
     await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
 
     await waitFor(() =>

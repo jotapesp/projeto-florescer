@@ -6,6 +6,7 @@ export default function PopupEditarVinculoPessoa({
   papel,
   aberto,
   usuarioId,
+  nomeUsuario,
   linhaAtual,
   arvoresElegiveis,
   arvoresAtuais,
@@ -35,11 +36,11 @@ export default function PopupEditarVinculoPessoa({
       setCodIdentificacao(linhaAtual.cod_identificacao ?? "");
       setArvoreIds((arvoresAtuais ?? []).map((arvore) => arvore.id));
     } else {
-      setNome("");
+      setNome(nomeUsuario ?? "");
       setCodIdentificacao("");
       setArvoreIds([]);
     }
-  }, [aberto, linhaAtual, arvoresAtuais]);
+  }, [aberto, linhaAtual, arvoresAtuais, nomeUsuario]);
 
   if (!aberto) return null;
 
@@ -155,7 +156,8 @@ export default function PopupEditarVinculoPessoa({
                 <input
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
-                  className="rounded-lg border border-forest-200 px-3 py-2 outline-none focus:border-forest-500 focus:ring-2 focus:ring-forest-200"
+                  disabled={!linhaAtual}
+                  className="rounded-lg border border-forest-200 px-3 py-2 outline-none focus:border-forest-500 focus:ring-2 focus:ring-forest-200 disabled:bg-forest-100 disabled:text-forest-500"
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm font-medium text-forest-800">

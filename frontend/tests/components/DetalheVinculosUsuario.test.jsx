@@ -87,6 +87,18 @@ describe("DetalheVinculosUsuario", () => {
     expect(screen.getByLabelText("Vincular árvores agora")).toBeChecked();
   });
 
+  it("pré-preenche o nome do popup com o nome do usuário ao marcar pela primeira vez", async () => {
+    configurarApi({ arvores: [] });
+
+    render(<DetalheVinculosUsuario usuarioId="user-1" nomeUsuario="Ana Silva" />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Marcar como monitor" }),
+    );
+
+    expect(screen.getByLabelText("Nome")).toHaveValue("Ana Silva");
+  });
+
   it("após confirmar o vínculo, mostra a mensagem de sucesso e recarrega os dados", async () => {
     configurarApi({
       monitores: [{ id: 5, nome: "Ana", cod_identificacao: null, user_id: "user-1" }],

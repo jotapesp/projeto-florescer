@@ -5,7 +5,7 @@ import PopupEditarVinculoPessoa from "./PopupEditarVinculoPessoa";
 
 const COLUNA_ARVORE = { monitor: "id_monitor", responsavel: "id_responsavel_legal" };
 
-export default function DetalheVinculosUsuario({ usuarioId }) {
+export default function DetalheVinculosUsuario({ usuarioId, nomeUsuario }) {
   const [arvores, setArvores] = useState([]);
   const [monitores, setMonitores] = useState([]);
   const [responsaveis, setResponsaveis] = useState([]);
@@ -107,6 +107,7 @@ export default function DetalheVinculosUsuario({ usuarioId }) {
         papel={popupPapel}
         aberto={popupPapel !== null}
         usuarioId={usuarioId}
+        nomeUsuario={nomeUsuario}
         linhaAtual={linhaAtual}
         arvoresAtuais={arvoresAtuais}
         arvoresElegiveis={arvoresElegiveis}

@@ -688,7 +688,10 @@ function PainelAdmin() {
         )}
 
         {painelAtivo === "detalhe-usuario" && usuarioSelecionado && (
-          <DetalheVinculosUsuario usuarioId={usuarioSelecionado.id} />
+          <DetalheVinculosUsuario
+            usuarioId={usuarioSelecionado.id}
+            nomeUsuario={`${usuarioSelecionado.user_metadata?.nome ?? ""} ${usuarioSelecionado.user_metadata?.sobrenome ?? ""}`.trim()}
+          />
         )}
       </PainelDireito>
     </div>

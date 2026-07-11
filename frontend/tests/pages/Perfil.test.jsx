@@ -428,6 +428,11 @@ describe("Perfil - visão admin", () => {
       screen.getByRole("heading", { name: "Ana Silva" }),
     ).toBeInTheDocument();
     expect(await screen.findByText("Ainda não é monitor")).toBeInTheDocument();
+
+    // regressão: o popup de "marcar como monitor" precisa vir com o nome do
+    // usuário já preenchido, não pedir pra redigitar um nome que já se sabe.
+    await userEvent.click(screen.getByRole("button", { name: "Marcar como monitor" }));
+    expect(screen.getByLabelText("Nome")).toHaveValue("Ana Silva");
   });
 
   it("busca as pendências de consentimento ao clicar no botão", async () => {
