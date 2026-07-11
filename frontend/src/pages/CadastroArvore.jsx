@@ -4,6 +4,7 @@ import api from "../services/api";
 import FileInput from "../components/FileInput";
 import CamposArvoreExtras from "../components/CamposArvoreExtras";
 import PainelLocalizacaoManual from "../components/PainelLocalizacaoManual";
+import PopupSelecionarPessoa from "../components/PopupSelecionarPessoa";
 import { obterLocalizacaoAtual } from "../utils/geolocalizacao";
 import { FIGUEIRAO } from "../constants/localizacaoPadrao";
 
@@ -26,6 +27,10 @@ export default function CadastroArvore({
   const [buscandoLocalizacao, setBuscandoLocalizacao] = useState(false);
   const [mostrarMapaManual, setMostrarMapaManual] = useState(false);
 
+  const [monitorSelecionado, setMonitorSelecionado] = useState(null);
+  const [responsavelSelecionado, setResponsavelSelecionado] = useState(null);
+  const [popupPessoa, setPopupPessoa] = useState(null);
+
   useEffect(() => {
     if (modo !== "criar") return;
     obterLocalizacaoAtual().then((localizacao) => {
@@ -34,6 +39,26 @@ export default function CadastroArvore({
         setLongitude(localizacao.longitude);
       }
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (arvoreInicial?.id_monitor != null) {
+      api.get("/api/monitores").then((res) => {
+        const pessoa = (res.data.dados ?? []).find(
+          (item) => item.id === arvoreInicial.id_monitor,
+        );
+        if (pessoa) setMonitorSelecionado({ id: pessoa.id, nome: pessoa.nome });
+      });
+    }
+    if (arvoreInicial?.id_responsavel_legal != null) {
+      api.get("/api/responsaveis").then((res) => {
+        const pessoa = (res.data.dados ?? []).find(
+          (item) => item.id === arvoreInicial.id_responsavel_legal,
+        );
+        if (pessoa) setResponsavelSelecionado({ id: pessoa.id, nome: pessoa.nome });
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -72,6 +97,9 @@ export default function CadastroArvore({
     if (extras.data_plantio) formData.append("data_plantio", extras.data_plantio);
     if (latitude != null) formData.append("latitude", latitude);
     if (longitude != null) formData.append("longitude", longitude);
+    if (monitorSelecionado) formData.append("id_monitor", monitorSelecionado.id);
+    if (responsavelSelecionado)
+      formData.append("id_responsavel_legal", responsavelSelecionado.id);
 
     try {
       if (modo === "editar") {
@@ -224,6 +252,46 @@ export default function CadastroArvore({
           Informar localização manualmente
         </button>
 
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPopupPessoa("monitor")}
+            className="self-start text-sm font-semibold text-forest-700 underline"
+          >
+            {monitorSelecionado ? `Monitor: ${monitorSelecionado.nome}` : "Definir monitor"}
+          </button>
+          {monitorSelecionado && (
+            <button
+              type="button"
+              onClick={() => setMonitorSelecionado(null)}
+              className="text-xs text-red-600 underline"
+            >
+              Remover
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPopupPessoa("responsavel")}
+            className="self-start text-sm font-semibold text-forest-700 underline"
+          >
+            {responsavelSelecionado
+              ? `Responsável legal: ${responsavelSelecionado.nome}`
+              : "Definir responsável legal"}
+          </button>
+          {responsavelSelecionado && (
+            <button
+              type="button"
+              onClick={() => setResponsavelSelecionado(null)}
+              className="text-xs text-red-600 underline"
+            >
+              Remover
+            </button>
+          )}
+        </div>
+
         <button
           type="submit"
           disabled={enviando}
@@ -286,6 +354,17 @@ export default function CadastroArvore({
           onCancelar={() => setMostrarMapaManual(false)}
         />
       )}
+
+      <PopupSelecionarPessoa
+        papel={popupPessoa}
+        aberto={popupPessoa !== null}
+        onSelecionar={(pessoa) => {
+          if (popupPessoa === "monitor") setMonitorSelecionado(pessoa);
+          else setResponsavelSelecionado(pessoa);
+          setPopupPessoa(null);
+        }}
+        onFechar={() => setPopupPessoa(null)}
+      />
     </div>
   );
 }

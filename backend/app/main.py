@@ -42,6 +42,8 @@ async def cadastrar_arvore(
     data_plantio: date = Form(None),
     latitude: float = Form(None),
     longitude: float = Form(None),
+    id_monitor: int = Form(None),
+    id_responsavel_legal: int = Form(None),
 ):
 
     BASE_URL = os.getenv("FRONTEND_URL")
@@ -87,6 +89,8 @@ async def cadastrar_arvore(
             "data_plantio": data_plantio.isoformat() if data_plantio else None,
             "latitude": latitude,
             "longitude": longitude,
+            "id_monitor": id_monitor,
+            "id_responsavel_legal": id_responsavel_legal,
         }
 
         banco_response = supabase.table("arvores").insert(dados_insercao).execute()
@@ -154,6 +158,8 @@ async def editar_arvore(
     data_plantio: date = Form(None),
     latitude: float = Form(None),
     longitude: float = Form(None),
+    id_monitor: int = Form(None),
+    id_responsavel_legal: int = Form(None),
 ):
     try:
         banco_response = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
@@ -203,6 +209,8 @@ async def editar_arvore(
             "data_plantio": data_plantio.isoformat() if data_plantio else None,
             "latitude": latitude,
             "longitude": longitude,
+            "id_monitor": id_monitor,
+            "id_responsavel_legal": id_responsavel_legal,
         }
 
         banco_response = (

@@ -178,6 +178,8 @@ def test_cadastrar_arvore_aceita_campos_novos_opcionais(client, fake_supabase, f
             "data_plantio": "2026-09-15",
             "latitude": "-20.123456",
             "longitude": "-52.123456",
+            "id_monitor": "3",
+            "id_responsavel_legal": "4",
         },
         files={"foto": ("plantio.jpg", foto_teste(), "image/jpeg")},
         headers={"x-usuario-id": "user-abc"},
@@ -196,6 +198,25 @@ def test_cadastrar_arvore_aceita_campos_novos_opcionais(client, fake_supabase, f
     assert payload_inserido["data_plantio"] == "2026-09-15"
     assert payload_inserido["latitude"] == -20.123456
     assert payload_inserido["longitude"] == -52.123456
+    assert payload_inserido["id_monitor"] == 3
+    assert payload_inserido["id_responsavel_legal"] == 4
+
+
+def test_cadastrar_arvore_sem_monitor_nem_responsavel_grava_nulo(
+    client, fake_supabase, foto_teste
+):
+    configurar_tabela(fake_supabase, "arvores", [{"id": 14}])
+
+    res = client.post(
+        "/api/arvores",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        files={"foto": ("plantio.jpg", foto_teste(), "image/jpeg")},
+    )
+
+    assert res.status_code == 200
+    payload_inserido = fake_supabase.table("arvores").insert.call_args.args[0]
+    assert payload_inserido["id_monitor"] is None
+    assert payload_inserido["id_responsavel_legal"] is None
 
 
 def test_cadastrar_arvore_sem_foto_funciona_para_arvore_em_semeadura(client, fake_supabase):
@@ -401,6 +422,32 @@ def test_editar_arvore_sucesso_pelo_dono(client, fake_supabase):
     payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
     assert payload_edicao["data_plantio"] == "2026-09-10"
     fake_supabase.table("arvores").eq.assert_any_call("id", 40)
+
+
+def test_editar_arvore_aceita_id_monitor_e_id_responsavel_legal(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 42, "cadastrado_por": "user-abc", "url_foto_inicial": None}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/arvore/42/editar",
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "id_monitor": "3",
+            "id_responsavel_legal": "4",
+        },
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_edicao["id_monitor"] == 3
+    assert payload_edicao["id_responsavel_legal"] == 4
 
 
 def test_editar_arvore_com_semeadura_plantio_e_local_destino_juntos(client, fake_supabase):

@@ -150,6 +150,115 @@ describe("CadastroArvore", () => {
       expect(screen.getByText("Erro ao cadastrar")).toBeInTheDocument(),
     );
   });
+
+  it("define um monitor existente e envia id_monitor no cadastro", async () => {
+    api.get.mockImplementation((url) => {
+      if (url === "/api/monitores")
+        return Promise.resolve({
+          data: { dados: [{ id: 3, nome: "Ana", cod_identificacao: null }] },
+        });
+      return Promise.reject(new Error(`URL inesperada: ${url}`));
+    });
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 42 } } });
+
+    renderCadastro();
+    await preencherFormulario();
+
+    await userEvent.click(screen.getByRole("button", { name: "Definir monitor" }));
+    await userEvent.click(await screen.findByText("Ana"));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    expect(
+      screen.getByRole("button", { name: "Monitor: Ana" }),
+    ).toBeInTheDocument();
+
+    submeterFormulario();
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore nova")).toBeInTheDocument(),
+    );
+    const [, formData] = api.post.mock.calls.find(([url]) => url === "/api/arvores");
+    expect(formData.get("id_monitor")).toBe("3");
+  });
+
+  it("cria um novo responsável legal pelo popup e usa no cadastro", async () => {
+    api.get.mockImplementation((url) => {
+      if (url === "/api/responsaveis")
+        return Promise.resolve({ data: { dados: [] } });
+      return Promise.reject(new Error(`URL inesperada: ${url}`));
+    });
+    api.post.mockImplementation((url) => {
+      if (url === "/api/responsaveis")
+        return Promise.resolve({ data: { dados: { id: 9 } } });
+      if (url === "/api/arvores")
+        return Promise.resolve({ data: { dados: { id: 42 } } });
+      return Promise.reject(new Error(`URL inesperada: ${url}`));
+    });
+
+    renderCadastro();
+    await preencherFormulario();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Definir responsável legal" }),
+    );
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/responsaveis"));
+    await userEvent.click(screen.getByLabelText("Adicionar um novo"));
+    await userEvent.type(screen.getByLabelText("Nome"), "Bia");
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Responsável legal: Bia" }),
+      ).toBeInTheDocument(),
+    );
+
+    submeterFormulario();
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore nova")).toBeInTheDocument(),
+    );
+    const chamadaArvore = api.post.mock.calls.find(([url]) => url === "/api/arvores");
+    expect(chamadaArvore[1].get("id_responsavel_legal")).toBe("9");
+  });
+
+  it("remove o monitor selecionado", async () => {
+    api.get.mockImplementation((url) => {
+      if (url === "/api/monitores")
+        return Promise.resolve({
+          data: { dados: [{ id: 3, nome: "Ana", cod_identificacao: null }] },
+        });
+      return Promise.reject(new Error(`URL inesperada: ${url}`));
+    });
+
+    renderCadastro();
+
+    await userEvent.click(screen.getByRole("button", { name: "Definir monitor" }));
+    await userEvent.click(await screen.findByText("Ana"));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remover" }));
+
+    expect(
+      screen.getByRole("button", { name: "Definir monitor" }),
+    ).toBeInTheDocument();
+  });
+
+  it("cancelar o popup de monitor não define nada", async () => {
+    api.get.mockImplementation((url) => {
+      if (url === "/api/monitores")
+        return Promise.resolve({ data: { dados: [] } });
+      return Promise.reject(new Error(`URL inesperada: ${url}`));
+    });
+
+    renderCadastro();
+
+    await userEvent.click(screen.getByRole("button", { name: "Definir monitor" }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/monitores"));
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(
+      screen.getByRole("button", { name: "Definir monitor" }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("CadastroArvore - modo editar", () => {
@@ -167,7 +276,7 @@ describe("CadastroArvore - modo editar", () => {
     url_foto_inicial: "https://exemplo.com/foto-atual.jpg",
   };
 
-  function renderEdicao() {
+  function renderEdicao(arvore = arvoreExistente) {
     return render(
       <MemoryRouter initialEntries={["/arvore/7/editar"]}>
         <AuthProvider>
@@ -175,11 +284,7 @@ describe("CadastroArvore - modo editar", () => {
             <Route
               path="/arvore/7/editar"
               element={
-                <CadastroArvore
-                  modo="editar"
-                  arvoreInicial={arvoreExistente}
-                  arvoreId={7}
-                />
+                <CadastroArvore modo="editar" arvoreInicial={arvore} arvoreId={7} />
               }
             />
             <Route path="/arvore/:id" element={<div>Página da árvore</div>} />
@@ -277,6 +382,22 @@ describe("CadastroArvore - modo editar", () => {
     expect(
       screen.queryByText("Localização não encontrada"),
     ).not.toBeInTheDocument();
+  });
+
+  it("pré-preenche o nome do monitor já vinculado à árvore", async () => {
+    api.get.mockImplementation((url) => {
+      if (url === "/api/monitores")
+        return Promise.resolve({
+          data: { dados: [{ id: 3, nome: "Ana", cod_identificacao: null }] },
+        });
+      return Promise.reject(new Error(`URL inesperada: ${url}`));
+    });
+
+    renderEdicao({ ...arvoreExistente, id_monitor: 3 });
+
+    expect(
+      await screen.findByRole("button", { name: "Monitor: Ana" }),
+    ).toBeInTheDocument();
   });
 });
 
