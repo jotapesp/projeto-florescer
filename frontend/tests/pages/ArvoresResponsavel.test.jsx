@@ -17,6 +17,17 @@ function salvarResponsavelLogado(responsavel) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(responsavel));
 }
 
+function configurarApi({ arvores = [], fotosPorArvore = {} } = {}) {
+  api.get.mockImplementation((url, config) => {
+    if (url === "/api/arvores") return Promise.resolve({ data: { arvores } });
+    if (url === "/api/galeria") {
+      const arvoreId = config?.params?.arvore_id;
+      return Promise.resolve({ data: { fotos: fotosPorArvore[arvoreId] ?? [] } });
+    }
+    return Promise.reject(new Error(`URL inesperada: ${url}`));
+  });
+}
+
 function renderPagina() {
   return render(
     <MemoryRouter initialEntries={["/acesso-temporario/arvores"]}>
@@ -46,12 +57,8 @@ describe("ArvoresResponsavel", () => {
 
   it("busca as árvores do responsável logado e mostra a lista", async () => {
     salvarResponsavelLogado({ id: 7 });
-    api.get.mockResolvedValueOnce({
-      data: {
-        arvores: [
-          { id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" },
-        ],
-      },
+    configurarApi({
+      arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
     });
 
     renderPagina();
@@ -66,7 +73,7 @@ describe("ArvoresResponsavel", () => {
 
   it("Sair limpa a sessão e volta pra tela de acesso", async () => {
     salvarResponsavelLogado({ id: 7 });
-    api.get.mockResolvedValueOnce({ data: { arvores: [] } });
+    configurarApi();
 
     renderPagina();
     await waitFor(() => expect(api.get).toHaveBeenCalled());
@@ -75,5 +82,78 @@ describe("ArvoresResponsavel", () => {
 
     expect(screen.getByText("Tela de acesso")).toBeInTheDocument();
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("busca e mescla as fotos de todas as árvores ao clicar em 'Buscar suas fotos'", async () => {
+    salvarResponsavelLogado({ id: 7 });
+    configurarApi({
+      arvores: [
+        { id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" },
+        { id: 2, nome_crianca: "Cesinha", especie: "Ypê Roxo", escola: "EE Y" },
+      ],
+      fotosPorArvore: {
+        1: [{ id: 10, url_foto: "https://x/10.jpg", legenda: "Foto 1" }],
+        2: [{ id: 20, url_foto: "https://x/20.jpg", legenda: "Foto 2" }],
+      },
+    });
+
+    renderPagina();
+    await screen.findByText("Ely");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Buscar suas fotos" }),
+    );
+
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith("/api/galeria", {
+        params: { arvore_id: 1 },
+      }),
+    );
+    expect(api.get).toHaveBeenCalledWith("/api/galeria", {
+      params: { arvore_id: 2 },
+    });
+    expect(await screen.findByAltText("Foto 1")).toBeInTheDocument();
+    expect(screen.getByAltText("Foto 2")).toBeInTheDocument();
+    // troca de visão: a lista de árvores não aparece mais nesse momento
+    expect(screen.queryByText("Ely")).not.toBeInTheDocument();
+  });
+
+  it("volta pra visão de árvores ao clicar no botão 'Árvores'", async () => {
+    salvarResponsavelLogado({ id: 7 });
+    configurarApi({
+      arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
+      fotosPorArvore: { 1: [{ id: 10, url_foto: "https://x/10.jpg", legenda: "Foto 1" }] },
+    });
+
+    renderPagina();
+    await screen.findByText("Ely");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Buscar suas fotos" }),
+    );
+    await screen.findByAltText("Foto 1");
+
+    await userEvent.click(screen.getByRole("button", { name: "Árvores" }));
+
+    expect(screen.getByText("Ely")).toBeInTheDocument();
+    expect(screen.queryByAltText("Foto 1")).not.toBeInTheDocument();
+  });
+
+  it("mostra mensagem de galeria vazia quando nenhuma árvore tem foto geral", async () => {
+    salvarResponsavelLogado({ id: 7 });
+    configurarApi({
+      arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
+    });
+
+    renderPagina();
+    await screen.findByText("Ely");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Buscar suas fotos" }),
+    );
+
+    expect(
+      await screen.findByText("Nenhuma foto encontrada."),
+    ).toBeInTheDocument();
   });
 });

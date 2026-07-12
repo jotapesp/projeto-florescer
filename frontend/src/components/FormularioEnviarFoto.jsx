@@ -1,12 +1,16 @@
 import { useState } from "react";
 import api from "../services/api";
 import FileInput from "./FileInput";
+import PopupAssociarArvores from "./PopupAssociarArvores";
 
 export default function FormularioEnviarFoto({ onSucesso, onCancelar }) {
   const [legenda, setLegenda] = useState("");
   const [foto, setFoto] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState(null);
+
+  const [arvoreIds, setArvoreIds] = useState([]);
+  const [popupAberto, setPopupAberto] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -21,6 +25,7 @@ export default function FormularioEnviarFoto({ onSucesso, onCancelar }) {
     const formData = new FormData();
     formData.append("foto", foto);
     if (legenda) formData.append("legenda", legenda);
+    arvoreIds.forEach((id) => formData.append("arvore_ids", id));
 
     try {
       const res = await api.post("/api/galeria", formData, {
@@ -28,6 +33,7 @@ export default function FormularioEnviarFoto({ onSucesso, onCancelar }) {
       });
       setLegenda("");
       setFoto(null);
+      setArvoreIds([]);
       onSucesso?.(res.data);
     } catch (err) {
       setErro(
@@ -59,6 +65,30 @@ export default function FormularioEnviarFoto({ onSucesso, onCancelar }) {
         />
       </label>
 
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setPopupAberto(true)}
+          className="text-sm font-semibold text-forest-700 underline"
+        >
+          Associar à árvore
+        </button>
+        {arvoreIds.length > 0 && (
+          <>
+            <span className="text-sm text-forest-600">
+              {arvoreIds.length} árvore(s) selecionada(s)
+            </span>
+            <button
+              type="button"
+              onClick={() => setArvoreIds([])}
+              className="text-xs text-red-600 underline"
+            >
+              Remover
+            </button>
+          </>
+        )}
+      </div>
+
       {erro && <p className="text-sm text-red-600">{erro}</p>}
 
       <div className="flex gap-2">
@@ -79,6 +109,16 @@ export default function FormularioEnviarFoto({ onSucesso, onCancelar }) {
           </button>
         )}
       </div>
+
+      <PopupAssociarArvores
+        aberto={popupAberto}
+        selecionados={arvoreIds}
+        onConfirmar={(ids) => {
+          setArvoreIds(ids);
+          setPopupAberto(false);
+        }}
+        onFechar={() => setPopupAberto(false)}
+      />
     </form>
   );
 }

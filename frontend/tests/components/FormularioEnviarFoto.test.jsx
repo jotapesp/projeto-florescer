@@ -5,7 +5,7 @@ import FormularioEnviarFoto from "../../src/components/FormularioEnviarFoto";
 import api from "../../src/services/api";
 
 vi.mock("../../src/services/api", () => ({
-  default: { post: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn() },
 }));
 
 async function preencherESubmeter({ comLegenda = true } = {}) {
@@ -73,5 +73,68 @@ describe("FormularioEnviarFoto", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
     expect(onCancelar).toHaveBeenCalledOnce();
+  });
+
+  it("associa árvores selecionadas e envia arvore_ids junto no FormData", async () => {
+    api.get.mockResolvedValueOnce({
+      data: {
+        arvores: [
+          { id: 1, nome_crianca: "Ely", especie: "Ypê" },
+          { id: 2, nome_crianca: "Cesinha", especie: "Ypê Roxo" },
+        ],
+      },
+    });
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 1 } } });
+
+    render(<FormularioEnviarFoto onSucesso={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Associar à árvore" }));
+    await screen.findByText("Ely - Ypê");
+    await userEvent.click(screen.getByText("Ely - Ypê"));
+    await userEvent.click(screen.getByText("Cesinha - Ypê Roxo"));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    expect(screen.getByText("2 árvore(s) selecionada(s)")).toBeInTheDocument();
+
+    await preencherESubmeter();
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledOnce());
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.getAll("arvore_ids")).toEqual(["1", "2"]);
+  });
+
+  it("Remover limpa a seleção de árvores", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê" }] },
+    });
+
+    render(<FormularioEnviarFoto onSucesso={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Associar à árvore" }));
+    await userEvent.click(await screen.findByText("Ely - Ypê"));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(screen.getByText("1 árvore(s) selecionada(s)")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Remover" }));
+
+    expect(
+      screen.queryByText("1 árvore(s) selecionada(s)"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("Cancelar no popup não altera a seleção", async () => {
+    api.get.mockResolvedValueOnce({
+      data: { arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê" }] },
+    });
+
+    render(<FormularioEnviarFoto onSucesso={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Associar à árvore" }));
+    await screen.findByText("Ely - Ypê");
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(
+      screen.queryByText(/árvore\(s\) selecionada\(s\)/),
+    ).not.toBeInTheDocument();
   });
 });
