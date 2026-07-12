@@ -24,7 +24,7 @@ Isso não é só "nota de rater" — é o requisito mais citado no documento par
 
 - [ ] **Página "Política de Privacidade"** — o que é coletado (nome, foto, escola, comunidade), por quê, quem tem acesso, por quanto tempo fica público, como pedir remoção.
 - [ ] **Página "Termos de Uso"** — regras básicas de uso do site.
-- [ ] **Consentimento explícito no cadastro da árvore** — hoje `CadastroArvore.jsx` não tem nenhum checkbox de autorização. Adicionar algo como "Confirmo que tenho autorização do responsável para publicar o nome e a foto da criança" antes de habilitar o botão de cadastrar.
+- [ ] **Consentimento explícito no cadastro da árvore** — `CadastroArvore.jsx` ainda não tem um checkbox de autorização no momento do cadastro. O que existe hoje é um mecanismo **diferente do proposto aqui**: `arvores.consentimento_imagem`/`data_consentimento` (colunas), confirmadas manualmente por um admin depois do cadastro via `POST /api/admin/confirmar-consentimento/{id}` e uma lista de pendências (`GET /api/admin/listar-consentimento`, exposta em `Perfil.jsx`) — ou seja, a verificação é pós-cadastro e feita por um admin, não um checkbox que quem cadastra marca sozinho. Mantido como pendente porque o requisito original (autorização no ato do cadastro) ainda não está coberto, mas vale registrar que já existe controle humano de consentimento, só que em outro ponto do fluxo. Ver [`api.md`](api.md#consentimento-de-imagem).
 - [ ] **Reavaliar o que fica público por padrão** — hoje `Home.jsx` mostra nome completo + escola + comunidade + foto de qualquer criança pra qualquer visitante, sem login. Considerar: usar só primeiro nome/apelido publicamente, ou dado completo só visível a logados, dependendo do que os responsáveis autorizarem.
 - [ ] **Informação de contato/responsável institucional visível** — hoje não existe rodapé nem página com CNPJ/e-mail/telefone de quem administra o projeto. O documento cita isso literalmente: "sites que lidam com dados sensíveis devem fornecer informação de contato extensiva."
 
@@ -35,18 +35,18 @@ Isso não é só "nota de rater" — é o requisito mais citado no documento par
 - [x] **Nenhum anúncio/conteúdo distrativo** — o documento penaliza pesado ads que atrapalham o conteúdo principal; não temos esse problema.
 - [x] **Design limpo, sem elementos enganosos** (sem botões falsos, sem cliques disfarçados, sem design manipulativo) — o oposto do que o documento classifica como "Deceptive Design" (Lowest).
 - [x] **Título descreve a página** (`<title>Florescer do Amanhã</title>`) — ainda que estático (ver abaixo).
-- [x] **Suíte de testes automatizados** (116 testes — ver [`testes.md`](testes.md)) — não é critério do documento, mas indica manutenção/funcionalidade cuidadosa, o que sustenta um site "bem mantido" (característica citada em High/Highest).
+- [x] **Suíte de testes automatizados** (511 testes — ver [`testes.md`](testes.md)) — não é critério do documento, mas indica manutenção/funcionalidade cuidadosa, o que sustenta um site "bem mantido" (característica citada em High/Highest).
 
 ## E-E-A-T — o que falta para reforçar
 
-- [ ] **Autoria visível nos marcos da timeline** — hoje sabemos quem cadastrou a árvore (`cadastrado_por`) mas isso não aparece na tela. Mostrar "adicionado por [nome/instituição]" reforça **Experience** (é alguém que realmente vivenciou aquele plantio).
+- [x] **Autoria visível nos marcos da timeline** — implementado: os modais de detalhe de cada marco (`PainelEventoInicial.jsx` para o evento inicial, `PainelHistorico.jsx` para eventos de acompanhamento) buscam e mostram o nome de exibição de quem cadastrou/registrou (via `GET /api/{usuario_id}/dados` + `utils/nomeExibicao.js`); o mesmo padrão é usado em `Lightbox.jsx` (fotos) e `PostCard.jsx` (posts do blog).
 - [ ] **Página "Sobre" com quem está por trás do projeto** — hoje `SobreProjeto.jsx` tem o texto institucional/missão (ver [`sobre-o-projeto.md`](sobre-o-projeto.md)), mas não diz explicitamente *quem* mantém o projeto (ONG? escola? prefeitura? projeto de extensão universitária?). Isso é literalmente o exemplo do documento de "informação adequada sobre quem é o responsável pelo site".
 - [ ] **Presença externa verificável** (Authoritativeness) — link para redes sociais, site da escola/instituição parceira, matéria de jornal local, página oficial de alguma prefeitura/ONG relacionada. Reputação externa é um dos 3 pilares e hoje é zero.
 - [ ] **HTTPS em produção** — depende do deploy (Render fornece por padrão), mas vale confirmar explicitamente quando for ao ar; é sinal básico de Trust.
 
 ## Qualidade do conteúdo principal (MC)
 
-- [ ] **Enriquecer a página de detalhe da árvore** além da timeline de fotos: pequena descrição da espécie (nome popular + científico, tempo de crescimento esperado), talvez localização aproximada. Hoje o MC é bom mas raso — mais profundidade sobe de Medium para High.
+- [ ] **Enriquecer a página de detalhe da árvore** além da timeline de fotos — parcialmente feito: já existem `nome_cientifico` (mostrado no evento inicial) e localização aproximada (`latitude`/`longitude`, mapa via `PainelMapa`/`MapaArvore` quando a árvore tem coordenada). Falta ainda tempo de crescimento esperado / contexto sobre a espécie.
 - [ ] **Seção de atualizações/notícias do projeto** (opcional) — o documento valoriza sites "bem mantidos" com atividade recente visível.
 - [x] Já evitamos o oposto disso — **nenhum "filler"** (conteúdo de baixo esforço só pra parecer mais completo), que é citado como característica de Low.
 

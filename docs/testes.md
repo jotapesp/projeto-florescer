@@ -1,6 +1,6 @@
 # Testes
 
-**331 testes automatizados** no total — 118 no backend (pytest), 213 no frontend (Vitest). Nenhum dos dois toca rede ou banco real.
+**511 testes automatizados** no total — 218 no backend (pytest), 293 no frontend (Vitest, em 46 arquivos). Nenhum dos dois toca rede ou banco real.
 
 ## Backend — `backend/tests/` (pytest)
 
@@ -24,7 +24,9 @@ pytest tests/test_auth.py::test_login_nao_reutiliza_client_administrativo -v   #
 - `tests/test_auth.py::test_login_nao_reutiliza_client_administrativo` — garante que o login nunca chama `sign_in_with_password` no client administrativo compartilhado (o bug descrito em [`arquitetura.md`](arquitetura.md)).
 - `tests/test_arvores.py` — vários dos campos de data (`data_semeadura`, `data_plantio`, `data_evento`) são comparados com `==` direto contra uma string (não `str(valor) ==`), de propósito: um objeto `datetime.date` bruto também "parece certo" com `str()` (`str(date(2026,5,1)) == "2026-05-01"` é `True`), mas quebra a serialização JSON de verdade contra o Supabase (`fake_supabase` mocka a chamada e não pega isso). Já aconteceu de um campo assim ir pro dict de inserção sem `.isoformat()` e só quebrar em produção.
 
-Arquivos: `test_health.py`, `test_arvores.py`, `test_auth.py`, `test_admin.py`, `test_galeria.py`, `test_blog.py`, `test_schemas.py`, `test_image_helper.py`, `test_qrcode_helper.py`, `test_database.py`.
+Arquivos: `test_health.py`, `test_arvores.py`, `test_auth.py`, `test_admin.py`, `test_vincular_usuario.py`, `test_monitores_responsaveis.py`, `test_consentimento.py`, `test_galeria.py`, `test_blog.py`, `test_schemas.py`, `test_image_helper.py`, `test_qrcode_helper.py`, `test_database.py`.
+
+`tests/helpers.py::CHAIN_METHODS` precisa listar explicitamente todo método do query builder do postgrest-py usado em algum lugar de `main.py` (`select`, `insert`, `update`, `delete`, `eq`, `filter`, `in_`, `order`, `range`) — se uma rota nova passar a usar um método que ainda não está nessa tupla (ex.: `.filter()` ou `.in_()`, ambos adicionados reativamente quando usados pela primeira vez), o mock encadeado quebra silenciosamente em vez de simular a chamada.
 
 ## Frontend — `frontend/tests/` (Vitest + Testing Library)
 
@@ -35,7 +37,7 @@ npm run test:watch                              # modo watch
 npx vitest run tests/pages/Login.test.jsx       # um arquivo
 ```
 
-`tests/setup.js` importa os matchers do `@testing-library/jest-dom`, limpa `localStorage` e chama `vi.clearAllMocks()` após cada teste — sem isso, mocks como `api.post`/`api.get` acumulam chamadas de um teste pro outro dentro do mesmo arquivo (já causou um falso positivo real: um teste que checava `toHaveBeenCalledOnce()` via contando também a chamada do teste anterior). `tests/test-utils.jsx` expõe `renderComProvedores` (envolve o componente em `MemoryRouter` + `AuthProvider`) e helpers para pré-popular o usuário logado no `localStorage` antes da montagem.
+`tests/setup.js` importa os matchers do `@testing-library/jest-dom`, limpa `localStorage` e chama `vi.clearAllMocks()` após cada teste — sem isso, mocks como `api.post`/`api.get` acumulam chamadas de um teste pro outro dentro do mesmo arquivo (já causou um falso positivo real: um teste que checava `toHaveBeenCalledOnce()` via contando também a chamada do teste anterior). `tests/test-utils.jsx` expõe `renderComProvedores` (envolve o componente em `MemoryRouter` + `AuthProvider` + `AcessoTemporarioProvider`, já que a maioria das telas pode acessar qualquer um dos dois contextos de autenticação) e helpers para pré-popular o usuário logado no `localStorage` antes da montagem.
 
 Páginas que chamam a API mockam `services/api` com uma factory explícita:
 ```js
@@ -61,18 +63,21 @@ Se um teste que usa `localStorage`, upload de arquivo ou mapa começar a falhar 
 frontend/tests/
 ├── setup.js
 ├── test-utils.jsx
-├── components/   # Navbar, TreeCard, ProtectedRoute, Loading, FileInput, Timeline, Lightbox,
-│                 # IconButton, GaleriaFotos, FormularioEnviarFoto, CarrosselArvores,
-│                 # PainelDireito, PostCard, FormularioPost, PainelHistorico,
-│                 # CampoDataOpcional, CamposArvoreExtras, FormularioAcompanhamento,
-│                 # MapaArvore, PainelMapa, MapaTodasArvores, MapaLocalizacaoManual,
-│                 # PainelLocalizacaoManual
+├── components/   # CampoDataOpcional, CamposArvoreExtras, CarrosselArvores, DetalheVinculosUsuario,
+│                 # FileInput, FormularioAcompanhamento, FormularioEnviarFoto, FormularioPost,
+│                 # GaleriaFotos, GerarTokenResponsavel, IconButton, Lightbox, ListaArvores, Loading,
+│                 # MapaArvore, MapaLocalizacaoManual, MapaTodasArvores, Navbar, NomeComCodigo,
+│                 # PainelDireito, PainelEvento, PainelEventoInicial, PainelHistorico,
+│                 # PainelLocalizacaoManual, PainelMapa, PopupAssociarArvores, PopupEditarVinculoPessoa,
+│                 # PopupVinculoPessoa, PostCard, ProtectedRoute, Timeline, TreeCard
 ├── context/      # AuthContext
 ├── services/     # api.js (interceptor)
-├── pages/        # Home, TodasArvores, Login, DetalheArvore, Perfil, CadastroArvore,
-│                 # EditarArvore, SobreProjeto
+├── pages/        # AcessoTemporario, ArvoresResponsavel, CadastroArvore, DetalheArvore, EditarArvore,
+│                 # Home, Login, Perfil, SobreProjeto, TodasArvores
 └── utils/        # nomeExibicao, parseDataSegura
 ```
+
+Três componentes não têm um arquivo de teste próprio — `PopupSelecionarPessoa.jsx`, `ProtectedRouteTemporario.jsx` e o contexto `AcessoTemporarioContext.jsx` — mas são exercitados indiretamente por testes de página que os usam (`CadastroArvore.test.jsx`, `ArvoresResponsavel.test.jsx`).
 
 ## O que não é coberto
 

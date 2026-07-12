@@ -84,6 +84,33 @@ describe("ArvoresResponsavel", () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
+  it("título muda entre 'Suas árvores' e 'Suas fotos' conforme a visão", async () => {
+    salvarResponsavelLogado({ id: 7 });
+    configurarApi({
+      arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
+    });
+
+    renderPagina();
+    await screen.findByText("Ely");
+    expect(
+      screen.getByRole("heading", { name: "Suas árvores" }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Buscar suas fotos" }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Suas fotos" }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Árvores" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Suas árvores" }),
+    ).toBeInTheDocument();
+  });
+
   it("busca e mescla as fotos de todas as árvores ao clicar em 'Buscar suas fotos'", async () => {
     salvarResponsavelLogado({ id: 7 });
     configurarApi({

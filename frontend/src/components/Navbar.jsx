@@ -135,7 +135,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={handleSairTemporario}
-                className="text-xs font-semibold text-forest-200 underline hover:text-white"
+                className="text-[10px] font-semibold text-forest-200 underline hover:text-white"
               >
                 Sair
               </button>

@@ -80,11 +80,13 @@ export default function ArvoresResponsavel() {
   return (
     <div className="mx-auto max-w-lg px-4 py-10">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-forest-900">Suas árvores</h1>
+        <h1 className="text-2xl font-bold text-forest-900">
+          {visao === "fotos" ? "Suas fotos" : "Suas árvores"}
+        </h1>
         <button
           type="button"
           onClick={handleSair}
-          className="text-sm font-semibold text-forest-700 underline"
+          className="rounded-lg border border-forest-300 px-3 py-2 text-sm font-semibold text-forest-700 transition hover:bg-forest-100"
         >
           Sair
         </button>

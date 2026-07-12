@@ -37,8 +37,7 @@ export default function AcessoTemporario() {
     <div className="mx-auto flex max-w-md flex-col px-4 py-16">
       <h1 className="mb-1 text-2xl font-bold text-forest-800">Acesso temporário</h1>
       <p className="mb-8 text-forest-600">
-        Cole aqui o código de acesso que a escola/comunidade entregou pra você
-        acompanhar a árvore.
+        Cole aqui o código de acesso temporário para acompanhar a árvore.
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
