@@ -2,7 +2,7 @@
 
 > "Quem planta pertencimento hoje, fortalece o futuro das próximas gerações."
 
-Sistema de acompanhamento do plantio de árvores do **Projeto Florescer do Amanhã — Semeando cuidado, meio ambiente e cidadania**. Cada árvore cadastrada é vinculada a uma criança guardiã, sua escola e comunidade, e ganha uma linha do tempo de fotos que registra sua evolução desde o dia do plantio.
+Sistema de acompanhamento do plantio de árvores do **Projeto Florescer do Amanhã — Semeando cuidado, meio ambiente e cidadania**. Cada árvore cadastrada é vinculada a uma criança guardiã, sua escola e comunidade, e ganha uma linha do tempo de fotos que registra sua evolução desde a semeadura até o plantio definitivo.
 
 ## Sobre o projeto
 
@@ -14,20 +14,26 @@ O texto institucional completo está em [`docs/sobre-o-projeto.md`](docs/sobre-o
 
 ## Funcionalidades
 
-- **Listagem pública** de todas as árvores cadastradas — acessível sem login.
-- **Linha do tempo** de cada árvore: foto do dia do plantio + fotos de acompanhamento datadas, com visualização ampliada em lightbox.
-- **Cadastro de árvores** e de **fotos de acompanhamento** para usuários autenticados.
-- **Dois papéis de acesso**:
-  - `user` — cadastra árvores e acompanha as que já cadastrou.
-  - `admin` — cadastra novos usuários e visualiza todas as árvores do sistema.
+- **Listagem pública** de todas as árvores cadastradas — acessível sem login, com mapa (Leaflet) mostrando a localização de cada uma.
+- **Linha do tempo** de cada árvore: evento inicial (semeadura/plantio) + histórico de acompanhamento (etapa, altura, foto, comentário), com visualização ampliada em lightbox e detalhe de cada marco.
+- **QR code** gerado automaticamente no cadastro, apontando para a página pública da árvore — pensado para etiquetar a árvore fisicamente.
+- **Cadastro e edição de árvores** e de **fotos de acompanhamento** para usuários autenticados; correção manual de localização com pino arrastável no mapa.
+- **Monitores e responsáveis legais**: cada árvore pode ser vinculada a um monitor (acompanhamento técnico) e a um responsável legal (guardião/família), com ou sem conta de login.
+- **Acesso temporário por token** — um responsável sem conta pode acompanhar as árvores da sua família com um código de acesso gerado por um admin (`{uuid}#{chave}`), sem precisar de senha; o token expira sozinho.
+- **Galeria de fotos gerais**, podendo ser associadas a uma ou mais árvores, e um **blog** institucional com posts e imagens.
+- **Confirmação de consentimento de imagem** por um admin, já que nomes e fotos de crianças são publicados sem exigir login.
+- **Três níveis de acesso**:
+  - `user` — cadastra árvores e acompanha as que já cadastrou (ou às quais está vinculado como monitor/responsável).
+  - `admin` — cadastra novos usuários, vincula monitores/responsáveis, gera tokens de acesso temporário, gerencia o blog e confirma consentimento; visualiza todas as árvores do sistema.
+  - **responsável via token temporário** — sem conta, acompanha só as árvores vinculadas a ele.
 
 ## Stack
 
 | Camada              | Tecnologia                                               |
 | ------------------- | --------------------------------------------------------- |
-| Frontend            | React 19 · Vite · Tailwind CSS v4 · React Router · Axios   |
-| Backend             | FastAPI (Python) · Uvicorn                                 |
-| Banco / Auth / Storage | Supabase (Postgres, Auth, Storage)                      |
+| Frontend            | React 19 · Vite · Tailwind CSS v4 · React Router · Axios · react-leaflet |
+| Backend             | FastAPI (Python) · Uvicorn · Pillow (compressão de imagem) · qrcode      |
+| Banco / Auth / Storage | Supabase (Postgres, Auth, Storage, pg_cron)             |
 | Testes              | pytest (backend) · Vitest + Testing Library (frontend)     |
 | Deploy              | Docker (multi-stage) — ver `docker-compose.yml`             |
 
@@ -36,15 +42,17 @@ O texto institucional completo está em [`docs/sobre-o-projeto.md`](docs/sobre-o
 ```
 projeto-florescer/
 ├── backend/                 # API FastAPI
-│   ├── app/                   # main.py, database.py, schemas/, utils/
+│   ├── app/                   # main.py, database.py, schemas/ (users, blog), utils/ (image, key, qrcode)
 │   └── tests/                  # suíte pytest
 ├── frontend/                # SPA React (Vite)
-│   ├── src/                   # components/, pages/, context/, services/
+│   ├── src/                   # components/, pages/, context/, services/, utils/, constants/, hooks/
 │   └── tests/                  # suíte Vitest
 ├── supabase/migrations/     # migrations SQL
 ├── extras/sobre-projeto/    # conteúdo institucional
 └── docker-compose.yml       # orquestração local (backend + frontend)
 ```
+
+Ver [`docs/structure.md`](docs/structure.md) para o inventário completo de páginas e componentes.
 
 ## Como rodar localmente
 
@@ -62,7 +70,10 @@ Crie um `.env` na raiz do projeto:
 SUPABASE_URL=
 SUPABASE_KEY=
 SUPABASE_PUB_KEY=
+FRONTEND_URL=http://localhost:5173
 ```
+
+`FRONTEND_URL` é usada pelo backend para montar a URL codificada no QR code de cada árvore (`{FRONTEND_URL}/arvore/{id}`).
 
 E um `frontend/.env`:
 
