@@ -22,7 +22,7 @@ describe("GerarTokenResponsavel", () => {
       }),
     );
     expect(await screen.findByText("Ana")).toBeInTheDocument();
-    expect(screen.getByText("COD-8")).toBeInTheDocument();
+    expect(screen.getByText(/COD-8/)).toBeInTheDocument();
   });
 
   it("mostra mensagem quando não há responsáveis sem token", async () => {

@@ -223,8 +223,10 @@ export default function PopupVinculoPessoa({
                           checked={pessoaExistenteId === pessoa.id}
                           onChange={() => setPessoaExistenteId(pessoa.id)}
                         />
-                        {pessoa.nome}
-                        {pessoa.cod_identificacao ? ` (${pessoa.cod_identificacao})` : ""}
+                        <NomeComCodigo
+                          nome={pessoa.nome}
+                          codIdentificacao={pessoa.cod_identificacao}
+                        />
                       </label>
                     </li>
                   ))}

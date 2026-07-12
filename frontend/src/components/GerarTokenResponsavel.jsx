@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import Loading from "./Loading";
+import NomeComCodigo from "./NomeComCodigo";
 
 export default function GerarTokenResponsavel() {
   const [responsaveis, setResponsaveis] = useState([]);
@@ -63,14 +64,12 @@ export default function GerarTokenResponsavel() {
               key={responsavel.id}
               className="flex items-center justify-between gap-3 px-4 py-3"
             >
-              <div>
-                <p className="font-medium text-forest-900">{responsavel.nome}</p>
-                {responsavel.cod_identificacao && (
-                  <p className="text-sm text-forest-600">
-                    {responsavel.cod_identificacao}
-                  </p>
-                )}
-              </div>
+              <p className="font-medium text-forest-900">
+                <NomeComCodigo
+                  nome={responsavel.nome}
+                  codIdentificacao={responsavel.cod_identificacao}
+                />
+              </p>
               <button
                 type="button"
                 onClick={() => gerarToken(responsavel)}

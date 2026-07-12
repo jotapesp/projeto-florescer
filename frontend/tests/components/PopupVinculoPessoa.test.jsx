@@ -117,7 +117,7 @@ describe("PopupVinculoPessoa", () => {
 
     expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
 
-    await userEvent.click(await screen.findByText("Ana (COD-5)"));
+    await userEvent.click(await screen.findByText("Ana"));
 
     expect(screen.getByRole("button", { name: "Confirmar" })).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
+import NomeComCodigo from "./NomeComCodigo";
 import { useFecharComEsc } from "../hooks/useFecharComEsc";
 
 export default function PopupEditarVinculoPessoa({
@@ -214,8 +215,10 @@ export default function PopupEditarVinculoPessoa({
                           checked={pessoaExistenteId === pessoa.id}
                           onChange={() => setPessoaExistenteId(pessoa.id)}
                         />
-                        {pessoa.nome}
-                        {pessoa.cod_identificacao ? ` (${pessoa.cod_identificacao})` : ""}
+                        <NomeComCodigo
+                          nome={pessoa.nome}
+                          codIdentificacao={pessoa.cod_identificacao}
+                        />
                       </label>
                     </li>
                   ))}
