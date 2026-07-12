@@ -83,7 +83,7 @@ function configurarApiUsuario({
 }
 
 describe("Perfil - visão admin", () => {
-  it("mostra os 9 botões do menu lateral e a árvore por padrão", async () => {
+  it("mostra os 10 botões do menu lateral e a árvore por padrão", async () => {
     salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
     configurarApiAdmin({
       arvores: [{ id: 1, nome_crianca: "Ely", especie: "Ypê", escola: "EE X" }],
@@ -106,6 +106,9 @@ describe("Perfil - visão admin", () => {
       screen.getByRole("button", { name: "Consentimento pendente" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Usuários" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Gerar acesso temporário" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cadastrar árvore" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Voltar à página inicial" }),
@@ -433,6 +436,27 @@ describe("Perfil - visão admin", () => {
     // usuário já preenchido, não pedir pra redigitar um nome que já se sabe.
     await userEvent.click(screen.getByRole("button", { name: "Marcar como monitor" }));
     expect(screen.getByLabelText("Nome")).toHaveValue("Ana Silva");
+  });
+
+  it("abre a tela de gerar acesso temporário e lista responsáveis sem token", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarApiAdmin({
+      responsaveisDisponiveis: [{ id: 8, nome: "Ana", cod_identificacao: null }],
+    });
+
+    renderPerfil();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/arvores"));
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Gerar acesso temporário" }),
+    );
+
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith("/api/responsaveis", {
+        params: { sem_token: true },
+      }),
+    );
+    expect(await screen.findByText("Ana")).toBeInTheDocument();
   });
 
   it("busca as pendências de consentimento ao clicar no botão", async () => {

@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
+import ProtectedRouteTemporario from "./components/ProtectedRouteTemporario";
 import Home from "./pages/Home";
 import TodasArvores from "./pages/TodasArvores";
 import DetalheArvore from "./pages/DetalheArvore";
@@ -9,6 +10,8 @@ import Perfil from "./pages/Perfil";
 import CadastroArvore from "./pages/CadastroArvore";
 import EditarArvore from "./pages/EditarArvore";
 import SobreProjeto from "./pages/SobreProjeto";
+import AcessoTemporario from "./pages/AcessoTemporario";
+import ArvoresResponsavel from "./pages/ArvoresResponsavel";
 
 function App() {
   return (
@@ -43,6 +46,15 @@ function App() {
               <ProtectedRoute>
                 <EditarArvore />
               </ProtectedRoute>
+            }
+          />
+          <Route path="/acesso-temporario" element={<AcessoTemporario />} />
+          <Route
+            path="/acesso-temporario/arvores"
+            element={
+              <ProtectedRouteTemporario>
+                <ArvoresResponsavel />
+              </ProtectedRouteTemporario>
             }
           />
           <Route path="*" element={<Home />} />

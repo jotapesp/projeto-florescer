@@ -60,6 +60,26 @@ def test_listar_arvores_filtra_sem_responsavel(client, fake_supabase):
     tabela.filter.assert_called_once_with("id_responsavel_legal", "is", "null")
 
 
+def test_listar_arvores_filtra_por_id_monitor(client, fake_supabase):
+    configurar_tabela(fake_supabase, "arvores", [])
+
+    res = client.get("/api/arvores", params={"id_monitor": 5})
+
+    assert res.status_code == 200
+    tabela = fake_supabase.table("arvores")
+    tabela.eq.assert_called_once_with("id_monitor", 5)
+
+
+def test_listar_arvores_filtra_por_id_responsavel_legal(client, fake_supabase):
+    configurar_tabela(fake_supabase, "arvores", [])
+
+    res = client.get("/api/arvores", params={"id_responsavel_legal": 8})
+
+    assert res.status_code == 200
+    tabela = fake_supabase.table("arvores")
+    tabela.eq.assert_called_once_with("id_responsavel_legal", 8)
+
+
 def test_listar_arvores_sem_filtro_nao_chama_filter(client, fake_supabase):
     configurar_tabela(fake_supabase, "arvores", [])
 

@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useAcessoTemporario } from "../context/AcessoTemporarioContext";
 import logo from "../assets/logo.svg";
 
 function IconeArvore() {
@@ -32,10 +33,31 @@ function IconeInfo() {
   );
 }
 
+function IconePessoa() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="h-5 w-5"
+    >
+      <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.2-8 5v1a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1c0-2.8-3.6-5-8-5Z" />
+    </svg>
+  );
+}
+
 export default function Navbar() {
   const { usuario, isAutenticado } = useAuth();
+  const { isAutenticado: isAutenticadoTemporario, logout: sairTemporario } =
+    useAcessoTemporario();
+  const navigate = useNavigate();
 
   const iniciais = usuario?.email?.slice(0, 2).toUpperCase() ?? "";
+
+  function handleSairTemporario() {
+    sairTemporario();
+    navigate("/");
+  }
 
   return (
     <header className="sticky top-0 z-10 bg-forest-50 px-4 pb-3 pt-4">
@@ -101,24 +123,32 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-4">
-          <Link
-            to={isAutenticado ? "/perfil" : "/login"}
-            title={isAutenticado ? "Meu perfil" : "Entrar"}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-600 text-sm font-semibold text-white transition hover:bg-forest-500"
-          >
-            {isAutenticado ? (
-              iniciais
-            ) : (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                className="h-5 w-5"
+          {!isAutenticado && isAutenticadoTemporario ? (
+            <div className="flex flex-col items-center gap-0.5">
+              <Link
+                to="/acesso-temporario/arvores"
+                title="Suas árvores"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-600 text-sm font-semibold text-white transition hover:bg-forest-500"
               >
-                <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.2-8 5v1a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1c0-2.8-3.6-5-8-5Z" />
-              </svg>
-            )}
-          </Link>
+                <IconePessoa />
+              </Link>
+              <button
+                type="button"
+                onClick={handleSairTemporario}
+                className="text-xs font-semibold text-forest-200 underline hover:text-white"
+              >
+                Sair
+              </button>
+            </div>
+          ) : (
+            <Link
+              to={isAutenticado ? "/perfil" : "/login"}
+              title={isAutenticado ? "Meu perfil" : "Entrar"}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-600 text-sm font-semibold text-white transition hover:bg-forest-500"
+            >
+              {isAutenticado ? iniciais : <IconePessoa />}
+            </Link>
+          )}
         </div>
       </nav>
     </header>

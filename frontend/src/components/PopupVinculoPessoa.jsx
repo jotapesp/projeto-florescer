@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import Loading from "./Loading";
+import NomeComCodigo from "./NomeComCodigo";
 import { useFecharComEsc } from "../hooks/useFecharComEsc";
 
 function estadoInicial(vinculoAtual) {

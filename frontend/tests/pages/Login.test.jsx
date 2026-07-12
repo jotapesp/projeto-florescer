@@ -17,6 +17,7 @@ function renderLogin() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/perfil" element={<div>Perfil carregado</div>} />
+          <Route path="/acesso-temporario" element={<div>Tela de acesso temporário</div>} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -63,5 +64,15 @@ describe("Login", () => {
       ).toBeInTheDocument(),
     );
     expect(screen.queryByText("Perfil carregado")).not.toBeInTheDocument();
+  });
+
+  it("linka pra tela de acesso temporário", async () => {
+    renderLogin();
+
+    await userEvent.click(
+      screen.getByRole("link", { name: "Tem um código de acesso temporário? Acesse aqui" }),
+    );
+
+    expect(screen.getByText("Tela de acesso temporário")).toBeInTheDocument();
   });
 });

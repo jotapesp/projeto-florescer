@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
@@ -72,6 +72,13 @@ export default function Login() {
           {enviando ? "Entrando..." : "Entrar"}
         </button>
       </form>
+
+      <Link
+        to="/acesso-temporario"
+        className="mt-6 text-center text-sm font-semibold text-forest-700 underline"
+      >
+        Tem um código de acesso temporário? Acesse aqui
+      </Link>
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import uuid
 import os
-from datetime import date
+from datetime import date, datetime
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from app.utils.image_helper import compress_image
 from app.utils.qrcode_helper import generate_qrcode
+from app.utils.key import random_key
 from app.database import supabase, novo_client_autenticacao
 from app.schemas.users import NovoUsuarioSchema, LoginSchema, VinculoPessoaSchema, EditarVinculosUsuarioSchema, EditarVinculoPessoaSchema
 from app.schemas.blog import PostSchema, EditarPostSchema
@@ -306,15 +307,21 @@ async def buscar_consentimento(
 async def listar_arvores(
     cadastrado_por: str = None,
     sem_monitor: bool = None,
-    sem_responsavel: bool = None):
+    sem_responsavel: bool = None,
+    id_monitor: int = None,
+    id_responsavel_legal: int = None):
     try:
         query = supabase.table("arvores").select("*")
         if cadastrado_por:
             query = query.eq("cadastrado_por", cadastrado_por)
-        if sem_monitor: 
+        if sem_monitor:
             query = query.filter("id_monitor", "is", "null")
         if sem_responsavel:
             query = query.filter("id_responsavel_legal", "is", "null")
+        if id_monitor is not None:
+            query = query.eq("id_monitor", id_monitor)
+        if id_responsavel_legal is not None:
+            query = query.eq("id_responsavel_legal", id_responsavel_legal)
         banco_response = query.order("created_at", desc=True).execute()
 
         return {
@@ -697,19 +704,27 @@ async def cadastrar_monitor(
 @app.get("/api/responsaveis")
 async def listar_responsaveis(
     x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição"),
-    disponivel: bool = None
+    disponivel: bool = None,
+    sem_token: bool = None
 ):
     try:
         banco_response = None
         if disponivel:
             checa_perfil = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
-
             if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
                 raise HTTPException(
                     status_code=403,
                     detail="Acesso negado: Apenas administradores podem fazer isso."
                 )
             banco_response = supabase.table("responsaveis").select("*").filter("user_id", "is", "null").execute()
+        elif sem_token:
+            checa_perfil = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+            if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+                raise HTTPException(
+                    status_code=403,
+                    detail="Acesso negado: Apenas administradores podem fazer isso."
+                )
+            banco_response = supabase.table("responsaveis").select("*").filter("id_token", "is", "null").execute()
         else:
             banco_response = supabase.table("responsaveis").select("*").execute()
         
@@ -898,6 +913,44 @@ async def login(dados: LoginSchema):
             detail=f"Falha na autenticação: E-mail ou senha incorretos."
         )
     
+@app.post("/api/auth/login/temporario")
+async def login_temporario(
+    token: str,
+):
+
+    try:
+        token_quebrado = token.split("#")
+        token_uuid = token_quebrado[0]
+        chave = token_quebrado[1]
+        banco_resposta = supabase.table("tokens_temporarios").select("*").eq("id_uuid", token_uuid).execute()
+        if not banco_resposta.data:
+            raise HTTPException(status_code=401, detail="Token inválido ou expirado.")
+        
+        banco_resposta_resp = supabase.table("responsaveis").select("*").eq("id_token", banco_resposta.data[0]['id']).execute()
+        if not banco_resposta_resp.data:
+            raise HTTPException(status_code=404, detail="Responsável não encontrado.")
+        
+        ver_chave = (chave == banco_resposta.data[0]["chave_verificacao"])
+
+        if not ver_chave:
+            raise HTTPException(status_code=401, detail="Acesso negado. Token inválido.")
+
+        expira = datetime.fromisoformat(banco_resposta.data[0]["expires_at"])
+
+        ver_validade = (datetime.now(expira.tzinfo) < expira)
+        if not ver_validade:
+                raise HTTPException(status_code=401, detail="Token expirado.")
+
+        return {
+            "status": "sucesso",
+            "id_responsavel": banco_resposta_resp.data[0]["id"]
+        }
+
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro inesperado no login: {str(e)}")
+    
 @app.get("/api/{usuario_id}/dados")
 async def buscar_usuario(    
     usuario_id: str,
@@ -1027,7 +1080,75 @@ async def editar_post(
         raise http_err
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao editar post: {str(e)}")
+    
+@app.post("/api/admin/token")
+async def cadastrar_token(
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição"),
+    id_responsavel: int = Form(...),
+    id_arvore: int = Form(None)
+):
 
+    supabase_admin = supabase
+    try:
+        checa_perfil = supabase_admin.table("perfis").select("role").eq("id", x_usuario_id).execute()
+
+        if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Apenas administradores podem gerar tokens de acesso temporário."
+            )
+        existente = supabase_admin.table("responsaveis").select("id").eq("id", id_responsavel).execute()
+        if not existente.data:
+            raise HTTPException(
+                status_code=404,
+                detail="id do responsável inválido/não encontrado."
+            )
+
+        chave_aleatoria = random_key()
+        if id_arvore:
+            arvore = supabase_admin.table("arvores").select("id").eq("id", id_arvore).execute()
+            if not arvore.data:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Responsavel sem árvore encontrada"
+                )
+        
+        dados_insercao_token = {
+            "chave_verificacao": chave_aleatoria,
+        }
+
+
+        banco_response = supabase_admin.table("tokens_temporarios").insert(dados_insercao_token).execute()
+
+        if not banco_response.data:
+            raise HTTPException(
+                status_code=500,
+                detail="Erro inesperado: não foi possível gerar token."
+            )
+        
+        novo_token_id = banco_response.data[0]["id"]
+        expira = datetime.fromisoformat(banco_response.data[0]["expires_at"])
+
+        dados_insercao_responsavel = {
+            "id_token": novo_token_id
+        }
+
+        banco_response_resp = supabase_admin.table("responsaveis").update(dados_insercao_responsavel).eq("id", id_responsavel).execute()
+
+        return {
+            "status": "sucesso",
+            "mensagem": f"Token gerado",
+            "id_responsavel": f"{banco_response_resp.data[0]['id']}",
+            "token_temporario": f"{banco_response.data[0]['id_uuid']}#{chave_aleatoria}",
+            "expira_em": f"{expira.day}-{expira.month}-{expira.year}-{expira.hour}:{expira.minute}",
+        }
+
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao criar usuário: {str(e)}")
+
+    
 @app.get("/api/health")
 def health_check():
     return {"status": "healthy"}

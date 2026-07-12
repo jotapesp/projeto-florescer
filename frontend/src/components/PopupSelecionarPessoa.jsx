@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import Loading from "./Loading";
+import NomeComCodigo from "./NomeComCodigo";
 import { useFecharComEsc } from "../hooks/useFecharComEsc";
 
 export default function PopupSelecionarPessoa({ papel, aberto, onSelecionar, onFechar }) {
@@ -116,8 +117,10 @@ export default function PopupSelecionarPessoa({ papel, aberto, onSelecionar, onF
                       checked={selecao === pessoa.id}
                       onChange={() => setSelecao(pessoa.id)}
                     />
-                    {pessoa.nome}
-                    {pessoa.cod_identificacao ? ` (${pessoa.cod_identificacao})` : ""}
+                    <NomeComCodigo
+                      nome={pessoa.nome}
+                      codIdentificacao={pessoa.cod_identificacao}
+                    />
                   </label>
                 </li>
               ))}

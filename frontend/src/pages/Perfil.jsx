@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import Loading from "../components/Loading";
@@ -10,6 +9,8 @@ import FormularioPost from "../components/FormularioPost";
 import PainelDireito from "../components/PainelDireito";
 import PopupVinculoPessoa from "../components/PopupVinculoPessoa";
 import DetalheVinculosUsuario from "../components/DetalheVinculosUsuario";
+import GerarTokenResponsavel from "../components/GerarTokenResponsavel";
+import ListaArvores from "../components/ListaArvores";
 import { useFecharComEsc } from "../hooks/useFecharComEsc";
 import CadastroArvore from "./CadastroArvore";
 
@@ -39,6 +40,22 @@ function IconeUsuarios() {
       <circle cx="9" cy="7" r="3" />
       <path strokeLinecap="round" strokeLinejoin="round" d="M3 20v-1c0-2.8 2.7-5 6-5s6 2.2 6 5v1" />
       <path strokeLinecap="round" strokeLinejoin="round" d="M16 5.5a3 3 0 0 1 0 5.8M21 20v-1c0-2.3-1.8-4.2-4.3-4.8" />
+    </svg>
+  );
+}
+
+function IconeToken() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+    >
+      <circle cx="8" cy="12" r="5" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12.5 12h9M17 12v4M20 12v4" />
     </svg>
   );
 }
@@ -158,35 +175,6 @@ function IconeConsentimento() {
     >
       <path strokeLinecap="round" strokeLinejoin="round" d="m5 13 4 4L19 7" />
     </svg>
-  );
-}
-
-function ListaArvores({ arvores }) {
-  if (arvores.length === 0) {
-    return <p className="text-forest-600">Nenhuma árvore encontrada.</p>;
-  }
-
-  return (
-    <ul className="flex flex-col divide-y divide-forest-100 rounded-xl border border-forest-200 bg-white">
-      {arvores.map((arvore) => (
-        <li key={arvore.id}>
-          <Link
-            to={`/arvore/${arvore.id}`}
-            className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-forest-50"
-          >
-            <div>
-              <p className="font-medium text-forest-900">
-                {arvore.nome_crianca}
-              </p>
-              <p className="text-sm text-forest-600">
-                {arvore.especie} · {arvore.escola}
-              </p>
-            </div>
-            <span className="text-sm text-forest-500">Ver →</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -465,6 +453,13 @@ function PainelAdmin() {
           showPlus={false}
         />
         <IconButton
+          icon={<IconeToken />}
+          label="Gerar acesso temporário"
+          onClick={() => setVisaoCentral("gerar-token")}
+          active={visaoCentral === "gerar-token"}
+          showPlus={false}
+        />
+        <IconButton
           icon={<IconeArvore />}
           label="Cadastrar árvore"
           onClick={() => setVisaoCentral("cadastrar-arvore")}
@@ -539,6 +534,15 @@ function PainelAdmin() {
             ) : (
               <ListaUsuarios usuarios={usuarios} onSelecionar={selecionarUsuario} />
             )}
+          </section>
+        )}
+
+        {visaoCentral === "gerar-token" && (
+          <section>
+            <h2 className="mb-3 text-lg font-semibold text-forest-800">
+              Gerar acesso temporário
+            </h2>
+            <GerarTokenResponsavel />
           </section>
         )}
       </div>

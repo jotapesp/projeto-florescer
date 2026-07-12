@@ -124,4 +124,73 @@ describe("DetalheVinculosUsuario", () => {
     // recarrega os dados (2 rounds de fetch: mount + depois do sucesso)
     expect(api.get).toHaveBeenCalledWith("/api/arvores");
   });
+
+  it("mostra botão de gerar acesso temporário por árvore do responsável", async () => {
+    configurarApi({
+      responsaveis: [{ id: 8, nome: "Ana", user_id: "user-1" }],
+      arvores: [
+        { id: 1, nome_crianca: "Ely", especie: "Ypê", id_responsavel_legal: 8 },
+      ],
+    });
+
+    render(<DetalheVinculosUsuario usuarioId="user-1" />);
+
+    expect(
+      await screen.findByRole("button", { name: "Gerar acesso temporário" }),
+    ).toBeInTheDocument();
+  });
+
+  it("gera o token e mostra o resultado", async () => {
+    configurarApi({
+      responsaveis: [{ id: 8, nome: "Ana", user_id: "user-1" }],
+      arvores: [
+        { id: 1, nome_crianca: "Ely", especie: "Ypê", id_responsavel_legal: 8 },
+      ],
+    });
+    api.post.mockResolvedValueOnce({
+      data: {
+        token_temporario: "8f14e#a1b2c3d4",
+        expira_em: "19-7-2026-14:16",
+      },
+    });
+
+    render(<DetalheVinculosUsuario usuarioId="user-1" />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Gerar acesso temporário" }),
+    );
+
+    expect(await screen.findByText("8f14e#a1b2c3d4")).toBeInTheDocument();
+    expect(
+      screen.getByText("Token gerado (expira em 19-7-2026-14:16):"),
+    ).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith(
+      "/api/admin/token",
+      expect.any(FormData),
+      { headers: { "Content-Type": "multipart/form-data" } },
+    );
+    const formData = api.post.mock.calls[0][1];
+    expect(formData.get("id_responsavel")).toBe("8");
+    expect(formData.get("id_arvore")).toBe("1");
+  });
+
+  it("mostra erro se a geração do token falhar", async () => {
+    configurarApi({
+      responsaveis: [{ id: 8, nome: "Ana", user_id: "user-1" }],
+      arvores: [
+        { id: 1, nome_crianca: "Ely", especie: "Ypê", id_responsavel_legal: 8 },
+      ],
+    });
+    api.post.mockRejectedValueOnce({
+      response: { data: { detail: "Falha ao gerar token" } },
+    });
+
+    render(<DetalheVinculosUsuario usuarioId="user-1" />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Gerar acesso temporário" }),
+    );
+
+    expect(await screen.findByText("Falha ao gerar token")).toBeInTheDocument();
+  });
 });

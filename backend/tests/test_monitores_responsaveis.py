@@ -77,6 +77,60 @@ def test_listar_disponivel_false_nao_filtra(client, fake_supabase, recurso):
     fake_supabase.table("perfis").select.assert_not_called()
 
 
+def test_listar_responsaveis_sem_token_como_admin_filtra(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    configurar_tabela(
+        fake_supabase, "responsaveis", [{"id": 1, "nome": "Ana", "id_token": None}]
+    )
+
+    res = client.get(
+        "/api/responsaveis",
+        params={"sem_token": True},
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    fake_supabase.table("responsaveis").filter.assert_called_once_with(
+        "id_token", "is", "null"
+    )
+
+
+def test_listar_responsaveis_sem_token_sem_ser_admin_retorna_403(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.get(
+        "/api/responsaveis",
+        params={"sem_token": True},
+        headers={"x-usuario-id": "user-comum"},
+    )
+
+    assert res.status_code == 403
+    fake_supabase.table("responsaveis").filter.assert_not_called()
+
+
+def test_listar_responsaveis_disponivel_ainda_funciona_com_sem_token_no_signature(
+    client, fake_supabase
+):
+    # regressão: os dois filtros (disponivel, sem_token) viviam em blocos `if`
+    # separados em vez de if/elif, então marcar disponivel=true sozinho fazia
+    # o segundo bloco sobrescrever o resultado com a lista inteira sem filtro.
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    configurar_tabela(
+        fake_supabase, "responsaveis", [{"id": 1, "nome": "Ana", "user_id": None}]
+    )
+
+    res = client.get(
+        "/api/responsaveis",
+        params={"disponivel": True},
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    fake_supabase.table("responsaveis").filter.assert_called_once_with(
+        "user_id", "is", "null"
+    )
+
+
 @pytest.mark.parametrize("recurso", RECURSOS)
 def test_listar_sem_header_retorna_422(client, fake_supabase, recurso):
     res = client.get(f"/api/{recurso}")
