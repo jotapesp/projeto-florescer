@@ -10,6 +10,7 @@ CHAIN_METHODS = (
     "delete",
     "eq",
     "filter",
+    "in_",
     "order",
     "range",
 )
@@ -19,7 +20,7 @@ def chain_mock(execute_return=None):
     """Cria um mock de query builder do supabase-py.
 
     Qualquer combinação/ordem de .select()/.insert()/.update()/.delete()/
-    .eq()/.filter()/.order()/.range() retorna o próprio mock, e .execute() retorna
+    .eq()/.filter()/.in_()/.order()/.range() retorna o próprio mock, e .execute() retorna
     `execute_return` (ou uma resposta vazia por padrão). Isso cobre todas as
     cadeias usadas em app/main.py sem precisar reimplementar o query builder
     real.

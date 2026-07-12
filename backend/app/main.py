@@ -1,6 +1,7 @@
 import uuid
 import os
 from datetime import date, datetime
+from typing import List
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from app.utils.image_helper import compress_image
@@ -815,7 +816,8 @@ async def listar_fotos(
 async def subir_foto(
     legenda: str = Form(None),
     foto: UploadFile = File(...),
-    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição"),
+    arvore_ids: List[int] = Form(None)
 ):
      
     try:
@@ -842,7 +844,18 @@ async def subir_foto(
         }
 
         banco_response = supabase.table("galeria_fotos").insert(dados_insercao).execute()
-
+        
+        avisos = []
+        if arvore_ids:
+            for arvore_id in arvore_ids:
+                dados_insercao = {
+                    "id_arvore": arvore_id,
+                    "id_galeria_fotos": banco_response.data[0]["id"]
+                }
+                try:
+                    supabase.table("galeria_fotos_arvore").insert(dados_insercao).execute()
+                except Exception as e:
+                    avisos.append(f"Não foi possível vincular foto à arvore {arvore_id}")
         return {
             "mensagem": "Foto adicionada",
             "dados": banco_response.data[0],
@@ -851,18 +864,29 @@ async def subir_foto(
                 "tamanho_original_kb": round(tamanho_original, 2),
                 "tamanho_comprimido_kb": round(tamanho_final, 2),
                 "reducao_percentual": f"{round((1 - (tamanho_final/tamanho_original))*100, 2)}%"
-            }
+            },
+            "avisos": avisos
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
     
 @app.get("/api/galeria")
 async def listar_fotos_por_usuario(
-        x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição"),
+        x_usuario_id: str = Header(None, description="ID do usuário que está fazendo a requisição"),
+        arvore_id: int = None
 ):
      
     try: 
-        query = supabase.table("galeria_fotos").select("*").eq("cadastrado_por", x_usuario_id)
+        if x_usuario_id is not None:
+            query = supabase.table("galeria_fotos").select("*").eq("cadastrado_por", x_usuario_id)
+        elif arvore_id is not None:
+            query = supabase.table("galeria_fotos_arvore").select("id_galeria_fotos").eq("id_arvore", arvore_id)
+            banco_response_arv = query.execute()
+            ids = [linha["id_galeria_fotos"] for linha in banco_response_arv.data]
+            query = supabase.table("galeria_fotos").select("*").in_("id", ids)
+        else:
+            raise HTTPException(status_code=422, detail="Informe x_usuario_id ou arvore_id.")
+        
         banco_response = query.order("created_at", desc=True).execute()
 
         return {

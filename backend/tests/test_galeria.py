@@ -185,3 +185,125 @@ def test_listar_fotos_por_usuario_erro_banco_retorna_500(client, fake_supabase):
 
     assert res.status_code == 500
     assert "Erro ao buscar imagens" in res.json()["detail"]
+
+
+def test_listar_fotos_por_arvore_id_sucesso(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase, "galeria_fotos_arvore", [{"id_galeria_fotos": 5}, {"id_galeria_fotos": 8}]
+    )
+    dados = [
+        {"id": 5, "url_foto": "https://x/5.jpg", "legenda": "Turma", "cadastrado_por": "user-1"},
+        {"id": 8, "url_foto": "https://x/8.jpg", "legenda": None, "cadastrado_por": "user-2"},
+    ]
+    configurar_tabela(fake_supabase, "galeria_fotos", dados)
+
+    res = client.get("/api/galeria", params={"arvore_id": 42})
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "sucesso"
+    assert body["quantidade"] == 2
+    assert body["fotos"] == dados
+
+    fake_supabase.table("galeria_fotos_arvore").eq.assert_called_once_with(
+        "id_arvore", 42
+    )
+    fake_supabase.table("galeria_fotos").in_.assert_called_once_with("id", [5, 8])
+
+
+def test_listar_fotos_por_arvore_id_sem_fotos_retorna_lista_vazia_nao_404(
+    client, fake_supabase
+):
+    """Regressão: árvore sem foto nenhuma na galeria geral é um resultado
+    válido, não um erro — não deve virar 404."""
+    configurar_tabela(fake_supabase, "galeria_fotos_arvore", [])
+    configurar_tabela(fake_supabase, "galeria_fotos", [])
+
+    res = client.get("/api/galeria", params={"arvore_id": 999})
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["quantidade"] == 0
+    assert body["fotos"] == []
+    fake_supabase.table("galeria_fotos").in_.assert_called_once_with("id", [])
+
+
+def test_listar_fotos_sem_usuario_nem_arvore_retorna_422(client, fake_supabase):
+    res = client.get("/api/galeria")
+
+    assert res.status_code == 422
+    assert "Informe x_usuario_id ou arvore_id" in res.json()["detail"]
+
+
+def test_listar_fotos_usuario_tem_prioridade_sobre_arvore_id(client, fake_supabase):
+    configurar_tabela(fake_supabase, "galeria_fotos", [{"id": 1, "cadastrado_por": "user-abc"}])
+
+    res = client.get(
+        "/api/galeria",
+        params={"arvore_id": 42},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    fake_supabase.table("galeria_fotos").eq.assert_called_once_with(
+        "cadastrado_por", "user-abc"
+    )
+    fake_supabase.table("galeria_fotos_arvore").select.assert_not_called()
+
+
+def test_subir_foto_com_arvore_ids_vincula_a_galeria_fotos_arvore(
+    client, fake_supabase, foto_teste
+):
+    configurar_tabela(fake_supabase, "galeria_fotos", [{"id": 10}])
+
+    res = client.post(
+        "/api/galeria",
+        data={"arvore_ids": ["1", "2"]},
+        files={"foto": ("evento.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["avisos"] == []
+
+    chamadas = fake_supabase.table("galeria_fotos_arvore").insert.call_args_list
+    assert len(chamadas) == 2
+    assert chamadas[0].args[0] == {"id_arvore": 1, "id_galeria_fotos": 10}
+    assert chamadas[1].args[0] == {"id_arvore": 2, "id_galeria_fotos": 10}
+
+
+def test_subir_foto_sem_arvore_ids_nao_vincula_nada(client, fake_supabase, foto_teste):
+    configurar_tabela(fake_supabase, "galeria_fotos", [{"id": 11}])
+
+    res = client.post(
+        "/api/galeria",
+        files={"foto": ("evento.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["avisos"] == []
+    fake_supabase.table("galeria_fotos_arvore").insert.assert_not_called()
+
+
+def test_subir_foto_arvore_id_invalido_gera_aviso_sem_derrubar_upload(
+    client, fake_supabase, foto_teste
+):
+    configurar_tabela(fake_supabase, "galeria_fotos", [{"id": 12}])
+    fake_supabase.table("galeria_fotos_arvore").execute.side_effect = [
+        Exception("árvore 999 não encontrada"),
+    ]
+
+    res = client.post(
+        "/api/galeria",
+        data={"arvore_ids": ["999"]},
+        files={"foto": ("evento.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["dados"]["id"] == 12
+    assert len(body["avisos"]) == 1
+    assert "999" in body["avisos"][0]
