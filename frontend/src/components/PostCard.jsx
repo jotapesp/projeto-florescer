@@ -80,24 +80,9 @@ export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
   return (
     <article className="rounded-xl border border-forest-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-semibold text-forest-900">
-            {post.titulo || "Sem título"}
-          </h3>
-          <div className="mt-1 space-y-2">
-            {post.texto
-              .split("\n")
-              .filter((linha) => linha.trim() !== "")
-              .map((linha, index) => (
-                <p
-                  key={index}
-                  className="indent-[4ch] text-justify text-forest-800"
-                >
-                  {linha}
-                </p>
-              ))}
-          </div>
-        </div>
+        <h3 className="text-lg font-semibold text-forest-900">
+          {post.titulo || "Sem título"}
+        </h3>
 
         {isAdmin && (
           <div className="flex shrink-0 gap-2">
@@ -119,6 +104,20 @@ export default function PostCard({ post, isAdmin, onEditar, onApagar }) {
             </button>
           </div>
         )}
+      </div>
+
+      <div className="mt-1 space-y-2">
+        {post.texto
+          .split("\n")
+          .filter((linha) => linha.trim() !== "")
+          .map((linha, index) => (
+            <p
+              key={index}
+              className="indent-[4ch] text-justify text-forest-800"
+            >
+              {linha}
+            </p>
+          ))}
       </div>
 
       {imagens.length > 0 && (
