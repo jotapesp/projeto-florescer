@@ -6,6 +6,7 @@ services:
     dockerContext: ./backend
     plan: free
     healthCheckPath: /api/health
+    branch: render/deploy
     envVars:
       - key: SUPABASE_URL
         sync: false
@@ -29,6 +30,7 @@ services:
     rootDir: frontend
     buildCommand: npm run build
     staticPublishPath: ./dist
+    branch: render/deploy
     envVars:
       # Confira após o primeiro deploy do backend: se o Render sufixar o
       # nome, atualize esta URL para o valor real mostrado no painel do
