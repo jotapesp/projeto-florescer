@@ -38,7 +38,7 @@ services:
       # valor no bundle), então qualquer troca exige um novo deploy do
       # frontend, não só um restart.
       - key: VITE_API_URL
-        value: https://florescer-backend.onrender.com
+        value: https://florescer-backend-uamh.onrender.com
     routes:
       - type: rewrite
         source: /*
