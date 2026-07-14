@@ -156,7 +156,7 @@ export default function DetalheArvore() {
         ← Voltar
       </Link>
 
-      <div className="mt-4 flex items-start justify-between gap-3">
+      <div className="mb-8 mt-4 flex items-start justify-between gap-3">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wide text-forest-500">
             {arvore.nome_crianca}
@@ -168,6 +168,19 @@ export default function DetalheArvore() {
             {arvore.escola}
             {arvore.comunidade && ` · ${arvore.comunidade}`}
           </p>
+
+          <span
+            title={arvore.status_viva === false ? "Árvore não sobreviveu" : "Árvore viva"}
+            role="img"
+            aria-label={arvore.status_viva === false ? "Árvore não sobreviveu" : "Árvore viva"}
+            className="mt-2 flex h-9 w-9 items-center justify-center rounded-full text-forest-600"
+          >
+            <img
+              src={arvore.status_viva === false ? arvoreMortaIcone : arvoreVivaIcone}
+              alt=""
+              className="h-5 w-5"
+            />
+          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -217,21 +230,6 @@ export default function DetalheArvore() {
             </button>
           )}
         </div>
-      </div>
-
-      <div className="mb-8 mt-2 flex justify-end">
-        <span
-          title={arvore.status_viva === false ? "Árvore não sobreviveu" : "Árvore viva"}
-          role="img"
-          aria-label={arvore.status_viva === false ? "Árvore não sobreviveu" : "Árvore viva"}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-forest-600"
-        >
-          <img
-            src={arvore.status_viva === false ? arvoreMortaIcone : arvoreVivaIcone}
-            alt=""
-            className="h-5 w-5"
-          />
-        </span>
       </div>
 
       {mostrarQrcode && (
