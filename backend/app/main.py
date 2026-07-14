@@ -427,6 +427,79 @@ async def adicionar_historico(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao adicionar dados de acompanhamento: {str(e)}")
 
+@app.post("/api/historico/{historico_id}/editar")
+async def editar_historico(
+    historico_id: int,
+    etapa: str = Form(...),
+    comentario: str = Form(None),
+    foto: UploadFile = File(None),
+    x_usuario_id: str = Header(..., description="ID do usuário logado que está adicionando a foto"),
+    altura: float = Form(None),
+    data_evento: date = Form(None),
+    status_viva: bool = Form(...)
+):
+    try:
+        banco_response = supabase.table("historico_arvore").select("*").eq("id", historico_id).execute()
+        if not banco_response.data:
+            raise HTTPException(status_code=404, detail=f"Histórico {historico_id} não encontrado.")
+        url_foto = banco_response.data[0]["url_foto"]
+        arvore_id = banco_response.data[0]["arvore_id"]
+        banco_response_arv = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
+        if not banco_response_arv.data:
+            raise HTTPException(status_code=404, detail=f"Impossível buscar url da foto de arvore {arvore_id}.")
+        
+        url_ultima_foto = banco_response_arv.data[0]["url_ultima_foto"]
+
+        ultima_foto = (url_ultima_foto == url_foto) if url_foto is not None else True
+        registrado_por = banco_response.data[0]["registrado_por"]
+        papel = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+        admin_flag = False
+        if papel.data:
+            admin_flag = (papel.data[0]["role"] == "admin")
+        if (x_usuario_id != registrado_por) and not admin_flag:
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Apenas administradores ou o usuário que cadastrou essa marco podem editá-lo"
+            )
+
+        if foto is not None:
+            foto_original_bytes = await foto.read()
+            foto_comprimida_bytes = compress_image(foto_original_bytes)
+            nome_arquivo = f"{uuid.uuid4()}.jpg"
+
+            supabase.storage.from_("fotos-arvores").upload(
+                path=nome_arquivo,
+                file=foto_comprimida_bytes,
+                file_options={"content-type": "image/jpeg"}
+            )
+
+            url_foto = supabase.storage.from_("fotos-arvores").get_public_url(nome_arquivo)
+        
+        dados_edicao = {
+            "comentario": comentario,
+            "altura_cm": altura,
+            "etapa": etapa,
+            "data_evento": data_evento.isoformat() if data_evento else None
+        }
+        dados_edicao_arv = {
+            "status_viva": status_viva
+        }
+        if foto is not None:
+            dados_edicao.update({"url_foto": url_foto})
+            if ultima_foto:
+                dados_edicao_arv.update({"url_ultima_foto": url_foto})
+
+        banco_response_arv = supabase.table("arvores").update(dados_edicao_arv).eq("id", arvore_id).execute()        
+        banco_response = supabase.table("historico_arvore").update(dados_edicao).eq("id", historico_id).execute()
+
+        return {
+            "mensagem": "Dados de acompanhamento editados",
+            "dados": banco_response.data[0]
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao adicionar dados de acompanhamento: {str(e)}")
+
 
 @app.post("/api/admin/usuarios")
 async def cadastrar_usuario(
