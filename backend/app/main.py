@@ -450,7 +450,7 @@ async def editar_historico(
         
         url_ultima_foto = banco_response_arv.data[0]["url_ultima_foto"]
 
-        ultima_foto = (url_ultima_foto == url_foto) if url_foto is not None else True
+        ultima_foto = (url_ultima_foto == url_foto) if url_ultima_foto is not None else True
         registrado_por = banco_response.data[0]["registrado_por"]
         papel = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
         admin_flag = False

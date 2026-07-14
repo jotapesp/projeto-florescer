@@ -1243,12 +1243,13 @@ def test_editar_historico_troca_foto_nao_mexe_na_capa_quando_nao_e_a_mais_recent
     assert "url_ultima_foto" not in payload_arvore
 
 
-def test_editar_historico_primeira_foto_do_marco_vira_capa(
+def test_editar_historico_marco_sem_foto_nao_rouba_capa_ja_existente(
     client, fake_supabase, foto_teste
 ):
-    """Regressão: um marco que nunca teve foto (url_foto None) e ganha uma
-    foto agora, pela primeira vez, deve virar a capa da árvore — não tem
-    'foto antiga' pra comparar, então o padrão é assumir que sim."""
+    """Regressão: um marco que nunca teve foto, ao ganhar uma agora, NÃO pode
+    virar a capa se a árvore já tem uma capa de verdade (do cadastro ou de
+    outro marco) — só o fato desse marco especificamente não ter foto antes
+    não significa que não havia nada pra proteger."""
     configurar_tabela(
         fake_supabase,
         "historico_arvore",
@@ -1260,10 +1261,39 @@ def test_editar_historico_primeira_foto_do_marco_vira_capa(
         [{"id": 1, "url_ultima_foto": "https://fake.supabase.co/capa-do-cadastro.jpg", "status_viva": True}],
     )
     configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
-    nova_url = fake_supabase.storage.get_public_url.return_value
 
     res = client.post(
         "/api/historico/11/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        files={"foto": ("primeira.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_arvore = fake_supabase.table("arvores").update.call_args.args[0]
+    assert "url_ultima_foto" not in payload_arvore
+
+
+def test_editar_historico_primeira_foto_da_arvore_vira_capa(
+    client, fake_supabase, foto_teste
+):
+    """Quando a árvore ainda não tem capa nenhuma (nem do cadastro, nem de
+    outro marco), a primeira foto adicionada a um marco vira a capa."""
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 12, "arvore_id": 1, "registrado_por": "user-abc", "url_foto": None}],
+    )
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 1, "url_ultima_foto": None, "status_viva": True}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+    nova_url = fake_supabase.storage.get_public_url.return_value
+
+    res = client.post(
+        "/api/historico/12/editar",
         data={"etapa": "estufa", "status_viva": "true"},
         files={"foto": ("primeira.jpg", foto_teste(), "image/jpeg")},
         headers={"x-usuario-id": "user-abc"},
