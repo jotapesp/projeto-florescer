@@ -1030,6 +1030,68 @@ def test_editar_historico_sucesso_pelo_registrador(client, fake_supabase):
     assert payload_arvore == {"status_viva": True}
 
 
+def test_editar_historico_sem_data_evento_nao_apaga_a_data_existente(client, fake_supabase):
+    """Regressão: 'não desejo informar a data' no front manda a requisição
+    sem data_evento — isso não pode zerar a data que o marco já tinha."""
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [
+            {
+                "id": 14,
+                "arvore_id": 1,
+                "registrado_por": "user-abc",
+                "url_foto": None,
+                "data_evento": "2026-06-01",
+            }
+        ],
+    )
+    configurar_tabela(
+        fake_supabase, "arvores", [{"id": 1, "url_ultima_foto": None, "status_viva": True}]
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/14/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_historico = fake_supabase.table("historico_arvore").update.call_args.args[0]
+    assert "data_evento" not in payload_historico
+
+
+def test_editar_historico_com_data_evento_atualiza_normalmente(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [
+            {
+                "id": 15,
+                "arvore_id": 1,
+                "registrado_por": "user-abc",
+                "url_foto": None,
+                "data_evento": "2026-06-01",
+            }
+        ],
+    )
+    configurar_tabela(
+        fake_supabase, "arvores", [{"id": 1, "url_ultima_foto": None, "status_viva": True}]
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/15/editar",
+        data={"etapa": "estufa", "status_viva": "true", "data_evento": "2026-07-15"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_historico = fake_supabase.table("historico_arvore").update.call_args.args[0]
+    assert payload_historico["data_evento"] == "2026-07-15"
+
+
 def test_editar_historico_sucesso_por_admin_que_nao_registrou(client, fake_supabase):
     configurar_tabela(
         fake_supabase,

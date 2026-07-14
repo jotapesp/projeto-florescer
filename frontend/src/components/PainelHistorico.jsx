@@ -4,13 +4,17 @@ import PainelEvento, { CampoInfo } from "./PainelEvento";
 import { ETAPA_LABEL } from "../constants/etapas";
 import { nomeExibicao } from "../utils/nomeExibicao";
 import { parseDataSegura } from "../utils/parseDataSegura";
+import { useAuth } from "../context/AuthContext";
 
 function formatarData(data) {
   return data ? parseDataSegura(data).toLocaleDateString("pt-BR") : null;
 }
 
-export default function PainelHistorico({ evento, onClose }) {
+export default function PainelHistorico({ evento, onClose, onEditar }) {
   const [autorNome, setAutorNome] = useState(null);
+  const { usuario, isAdmin } = useAuth();
+  const podeEditar =
+    isAdmin || (usuario && usuario.id === evento.registrado_por);
 
   useEffect(() => {
     if (!evento.registrado_por) return undefined;
@@ -31,7 +35,11 @@ export default function PainelHistorico({ evento, onClose }) {
   const titulo = ETAPA_LABEL[evento.etapa] ?? "Atualização";
 
   return (
-    <PainelEvento titulo={titulo} onClose={onClose}>
+    <PainelEvento
+      titulo={titulo}
+      onClose={onClose}
+      onEditar={podeEditar ? onEditar : undefined}
+    >
       <CampoInfo label="Comentário" valor={evento.comentario} />
       <CampoInfo
         label="Altura"

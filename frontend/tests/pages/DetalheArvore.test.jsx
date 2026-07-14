@@ -315,4 +315,96 @@ describe("DetalheArvore", () => {
       screen.getByRole("img", { name: "Árvore não sobreviveu" }),
     ).toBeInTheDocument();
   });
+
+  it("abre o formulário de edição pré-preenchido ao clicar no lápis do marco, e salva", async () => {
+    const usuario = usuarioLogado();
+    salvarUsuarioLogado(usuario);
+    api.get.mockImplementation((url) => {
+      if (url === "/api/arvore/1") {
+        return Promise.resolve({ data: { arvore: [arvore] } });
+      }
+      if (url === "/api/arvore/1/historico") {
+        return Promise.resolve({
+          data: {
+            historico: [
+              {
+                id: 5,
+                comentario: "Cresceu bastante",
+                etapa: "estufa",
+                altura_cm: 40,
+                registrado_por: usuario.id,
+                data_evento: "2026-07-05",
+                data_atualizacao: "2026-07-05T12:00:00",
+              },
+            ],
+          },
+        });
+      }
+      if (url === `/api/${usuario.id}/dados`) {
+        return Promise.resolve({ data: { email: usuario.email } });
+      }
+      return Promise.reject(new Error(`URL inesperada: ${url}`));
+    });
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 5 } } });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    await userEvent.click(
+      screen.getAllByRole("button", { name: /Ver detalhes: Cresceu bastante/ })[0],
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Editar acompanhamento" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Etapa")).toHaveValue("estufa");
+    expect(screen.getByPlaceholderText(/já está com 40cm/)).toHaveValue(
+      "Cresceu bastante",
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Salvar alterações" }),
+    );
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        "/api/historico/5/editar",
+        expect.any(FormData),
+        expect.objectContaining({
+          headers: { "Content-Type": "multipart/form-data" },
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: "Editar acompanhamento" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("não mostra o lápis de editar o marco pra quem não registrou nem é admin", async () => {
+    salvarUsuarioLogado(usuarioLogado({ id: "outro-user" }));
+    configurarRespostasIniciais([
+      {
+        id: 5,
+        comentario: "Cresceu bastante",
+        etapa: "estufa",
+        registrado_por: "user-1",
+        data_atualizacao: "2026-07-05T12:00:00",
+      },
+    ]);
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    await userEvent.click(
+      screen.getAllByRole("button", { name: /Ver detalhes: Cresceu bastante/ })[0],
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Editar" }),
+    ).not.toBeInTheDocument();
+  });
 });

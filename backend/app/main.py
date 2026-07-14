@@ -478,8 +478,7 @@ async def editar_historico(
         dados_edicao = {
             "comentario": comentario,
             "altura_cm": altura,
-            "etapa": etapa,
-            "data_evento": data_evento.isoformat() if data_evento else None
+            "etapa": etapa
         }
         dados_edicao_arv = {
             "status_viva": status_viva
@@ -488,6 +487,10 @@ async def editar_historico(
             dados_edicao.update({"url_foto": url_foto})
             if ultima_foto:
                 dados_edicao_arv.update({"url_ultima_foto": url_foto})
+        
+        if data_evento is not None:
+            dados_edicao.update({"data_evento": data_evento.isoformat()})
+
 
         banco_response_arv = supabase.table("arvores").update(dados_edicao_arv).eq("id", arvore_id).execute()        
         banco_response = supabase.table("historico_arvore").update(dados_edicao).eq("id", historico_id).execute()

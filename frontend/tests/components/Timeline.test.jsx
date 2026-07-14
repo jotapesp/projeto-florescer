@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Timeline from "../../src/components/Timeline";
+import { renderComProvedores } from "../test-utils";
 
 vi.mock("../../src/services/api", () => ({
   default: { get: vi.fn() },
@@ -212,7 +213,7 @@ describe("Timeline", () => {
   });
 
   it("abre o painel de histórico ao clicar na bolinha de um marco de acompanhamento", async () => {
-    render(<Timeline marcos={marcos} />);
+    renderComProvedores(<Timeline marcos={marcos} />);
 
     const bolinhas = screen.getAllByRole("button", {
       name: "Ver detalhes: Cresceu bastante",

@@ -109,7 +109,7 @@ function MarcoDesktop({ marco, onAmpliar, onSelecionar }) {
   );
 }
 
-export default function Timeline({ marcos }) {
+export default function Timeline({ marcos, onEditarMarco }) {
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
   const [eventoSelecionado, setEventoSelecionado] = useState(null);
 
@@ -229,6 +229,10 @@ export default function Timeline({ marcos }) {
         <PainelHistorico
           evento={eventoSelecionado}
           onClose={() => setEventoSelecionado(null)}
+          onEditar={() => {
+            onEditarMarco?.(eventoSelecionado);
+            setEventoSelecionado(null);
+          }}
         />
       )}
     </>
