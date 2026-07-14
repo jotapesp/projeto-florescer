@@ -496,7 +496,8 @@ async def editar_historico(
             "mensagem": "Dados de acompanhamento editados",
             "dados": banco_response.data[0]
         }
-
+    except HTTPException as http_err:
+        raise http_err
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao adicionar dados de acompanhamento: {str(e)}")
 
