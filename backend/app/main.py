@@ -93,6 +93,7 @@ async def cadastrar_arvore(
             "longitude": longitude,
             "id_monitor": id_monitor,
             "id_responsavel_legal": id_responsavel_legal,
+            "url_ultima_foto": url_foto
         }
 
         banco_response = supabase.table("arvores").insert(dados_insercao).execute()
@@ -216,6 +217,9 @@ async def editar_arvore(
             "id_responsavel_legal": id_responsavel_legal,
             "status_viva": status_viva
         }
+
+        if foto is not None:
+            dados_edicao.update({"url_ultima_foto": url_foto})
 
         banco_response = (
             supabase.table("arvores")
@@ -405,7 +409,14 @@ async def adicionar_historico(
         }
 
         banco_response = supabase.table("historico_arvore").insert(dados_insercao).execute()
-        banco_response_st_update = supabase.table("arvores").update({"status_viva": status_viva}).eq("id", arvore_id).execute()
+
+        dados_edicao = {
+            "status_viva": status_viva
+        }
+        if url_foto is not None:
+            dados_edicao.update({"url_ultima_foto": url_foto})
+
+        banco_response_st_update = supabase.table("arvores").update(dados_edicao).eq("id", arvore_id).execute()
 
         return {
             "mensagem": "Dados de acompanhamento adicionados",
