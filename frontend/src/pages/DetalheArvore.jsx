@@ -81,6 +81,7 @@ export default function DetalheArvore() {
   const [erro, setErro] = useState(null);
 
   const [mostrarForm, setMostrarForm] = useState(false);
+  const [marcoEditando, setMarcoEditando] = useState(null);
   const [mostrarQrcode, setMostrarQrcode] = useState(false);
   const [mostrarMapa, setMostrarMapa] = useState(false);
 
@@ -249,7 +250,7 @@ export default function DetalheArvore() {
         />
       )}
 
-      <Timeline marcos={marcos} />
+      <Timeline marcos={marcos} onEditarMarco={setMarcoEditando} />
 
       {isAutenticado && (
         <div className="mt-8">
@@ -278,6 +279,26 @@ export default function DetalheArvore() {
               await carregarDados();
             }}
             onCancelar={() => setMostrarForm(false)}
+          />
+        )}
+      </PainelDireito>
+
+      <PainelDireito
+        aberto={marcoEditando !== null}
+        titulo="Editar acompanhamento"
+        onFechar={() => setMarcoEditando(null)}
+      >
+        {marcoEditando && (
+          <FormularioAcompanhamento
+            modo="editar"
+            historicoId={marcoEditando.id}
+            marcoInicial={marcoEditando}
+            statusVivaAtual={arvore.status_viva}
+            onSucesso={async () => {
+              setMarcoEditando(null);
+              await carregarDados();
+            }}
+            onCancelar={() => setMarcoEditando(null)}
           />
         )}
       </PainelDireito>

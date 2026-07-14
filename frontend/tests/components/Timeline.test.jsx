@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Timeline from "../../src/components/Timeline";
+import { renderComProvedores } from "../test-utils";
 
 vi.mock("../../src/services/api", () => ({
   default: { get: vi.fn() },
@@ -82,7 +83,7 @@ describe("Timeline", () => {
     expect(cardFoto).toHaveTextContent("Dia do plantio");
   });
 
-  it("trunca o comentário em 2 linhas nos cards com e sem foto", () => {
+  it("limita a altura do comentário (com altura fixa, sem reticências) nos cards com e sem foto", () => {
     render(
       <Timeline
         marcos={[
@@ -104,9 +105,15 @@ describe("Timeline", () => {
     );
 
     expect(screen.getAllByText("Comentário com foto")[0]).toHaveClass(
-      "line-clamp-2",
+      "overflow-hidden",
+      "h-12",
     );
     expect(screen.getAllByText("Comentário sem foto")[0]).toHaveClass(
+      "overflow-hidden",
+      "h-12",
+    );
+    // sem line-clamp: não deve gerar reticências (...) em nenhum lugar.
+    expect(screen.getAllByText("Comentário com foto")[0]).not.toHaveClass(
       "line-clamp-2",
     );
   });
@@ -140,9 +147,9 @@ describe("Timeline", () => {
       .getByText("Sem foto")
       .closest("div.border");
 
-    // mesma classe de altura fixa nos dois — desktop usa h-40
-    expect(cardComFoto).toHaveClass("h-40");
-    expect(cardSemFoto).toHaveClass("h-40");
+    // mesma classe de altura fixa nos dois — desktop usa h-44
+    expect(cardComFoto).toHaveClass("h-44");
+    expect(cardSemFoto).toHaveClass("h-44");
   });
 
   it("sem foto, mostra só um card com o comentário", () => {
@@ -206,7 +213,7 @@ describe("Timeline", () => {
   });
 
   it("abre o painel de histórico ao clicar na bolinha de um marco de acompanhamento", async () => {
-    render(<Timeline marcos={marcos} />);
+    renderComProvedores(<Timeline marcos={marcos} />);
 
     const bolinhas = screen.getAllByRole("button", {
       name: "Ver detalhes: Cresceu bastante",

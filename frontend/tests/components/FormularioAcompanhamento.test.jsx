@@ -138,3 +138,126 @@ describe("FormularioAcompanhamento", () => {
     expect(formData.get("status_viva")).toBe("false");
   });
 });
+
+describe("FormularioAcompanhamento - modo editar", () => {
+  const marcoExistente = {
+    id: 7,
+    etapa: "estufa",
+    comentario: "Já com 40cm",
+    altura: 40,
+    foto: "https://exemplo.com/foto-atual.jpg",
+    data_evento: "2026-06-01",
+  };
+
+  it("pré-preenche os campos com os dados do marco", () => {
+    render(
+      <FormularioAcompanhamento
+        modo="editar"
+        historicoId={7}
+        marcoInicial={marcoExistente}
+      />,
+    );
+
+    expect(screen.getByLabelText("Etapa")).toHaveValue("estufa");
+    expect(screen.getByPlaceholderText(/já está com 40cm/)).toHaveValue(
+      "Já com 40cm",
+    );
+    expect(screen.getByLabelText("Altura em cm (opcional)")).toHaveValue(40);
+    expect(screen.getByLabelText("Data do ocorrido")).toHaveValue("2026-06-01");
+    expect(
+      screen.getByAltText("Foto atual deste acompanhamento"),
+    ).toHaveAttribute("src", "https://exemplo.com/foto-atual.jpg");
+    expect(
+      screen.getByRole("button", { name: "Salvar alterações" }),
+    ).toBeInTheDocument();
+  });
+
+  it("envia as alterações pra rota de editar histórico, reenviando os campos não alterados", async () => {
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 7 } } });
+    const onSucesso = vi.fn();
+
+    render(
+      <FormularioAcompanhamento
+        modo="editar"
+        historicoId={7}
+        marcoInicial={marcoExistente}
+        statusVivaAtual={true}
+        onSucesso={onSucesso}
+      />,
+    );
+
+    await userEvent.clear(screen.getByPlaceholderText(/já está com 40cm/));
+    await userEvent.type(
+      screen.getByPlaceholderText(/já está com 40cm/),
+      "Cresceu ainda mais",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(onSucesso).toHaveBeenCalled());
+
+    const [url, formData] = api.post.mock.calls[0];
+    expect(url).toBe("/api/historico/7/editar");
+    expect(formData.get("etapa")).toBe("estufa");
+    expect(formData.get("comentario")).toBe("Cresceu ainda mais");
+    expect(formData.get("altura")).toBe("40");
+    expect(formData.get("data_evento")).toBe("2026-06-01");
+    expect(formData.get("status_viva")).toBe("true");
+    // sem trocar a foto: o campo não deve ir no FormData.
+    expect(formData.get("foto")).toBeNull();
+  });
+
+  it("permite trocar a foto do marco", async () => {
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 7 } } });
+
+    render(
+      <FormularioAcompanhamento
+        modo="editar"
+        historicoId={7}
+        marcoInicial={marcoExistente}
+      />,
+    );
+
+    const arquivo = new File(["foto"], "nova.jpg", { type: "image/jpeg" });
+    const inputArquivo = document.querySelector('input[type="file"]');
+    await userEvent.upload(inputArquivo, arquivo);
+    await userEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("foto")).not.toBeNull();
+  });
+
+  it("não considera vazio quando o marco já tem foto, mesmo sem comentário/altura", async () => {
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 7 } } });
+
+    render(
+      <FormularioAcompanhamento
+        modo="editar"
+        historicoId={7}
+        marcoInicial={{ id: 7, etapa: "estufa", foto: "https://exemplo.com/foto.jpg" }}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+  });
+
+  it("mostra mensagem de erro específica de edição quando a API falha", async () => {
+    api.post.mockRejectedValueOnce({ response: { data: {} } });
+
+    render(
+      <FormularioAcompanhamento
+        modo="editar"
+        historicoId={7}
+        marcoInicial={marcoExistente}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    expect(
+      await screen.findByText("Não foi possível salvar as alterações."),
+    ).toBeInTheDocument();
+  });
+});

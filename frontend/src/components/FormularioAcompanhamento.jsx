@@ -6,25 +6,35 @@ import CampoStatusViva from "./CampoStatusViva";
 import { ETAPA_LABEL } from "../constants/etapas";
 
 export default function FormularioAcompanhamento({
+  modo = "criar",
   arvoreId,
+  historicoId,
+  marcoInicial = null,
   statusVivaAtual,
   onSucesso,
   onCancelar,
 }) {
-  const [etapa, setEtapa] = useState("");
-  const [comentario, setComentario] = useState("");
-  const [altura, setAltura] = useState("");
+  const [etapa, setEtapa] = useState(marcoInicial?.etapa ?? "");
+  const [comentario, setComentario] = useState(marcoInicial?.comentario ?? "");
+  const [altura, setAltura] = useState(
+    marcoInicial?.altura != null ? String(marcoInicial.altura) : "",
+  );
   const [foto, setFoto] = useState(null);
-  const [dataEvento, setDataEvento] = useState("");
+  const [dataEvento, setDataEvento] = useState(
+    marcoInicial?.data_evento?.slice(0, 10) ?? "",
+  );
   const [statusViva, setStatusViva] = useState(statusVivaAtual ?? true);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState(null);
+
+  const fotoAtualExiste = modo === "editar" && Boolean(marcoInicial?.foto);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setErro(null);
 
-    if (!foto && !comentario && !altura) {
+    const temFotoFinal = Boolean(foto) || fotoAtualExiste;
+    if (!temFotoFinal && !comentario && !altura) {
       setErro("Informe pelo menos uma foto, um comentário ou uma altura.");
       return;
     }
@@ -40,19 +50,27 @@ export default function FormularioAcompanhamento({
     formData.append("status_viva", statusViva);
 
     try {
-      await api.post(`/api/arvore/${arvoreId}/historico`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      setEtapa("");
-      setComentario("");
-      setAltura("");
-      setFoto(null);
-      setDataEvento("");
+      if (modo === "editar") {
+        await api.post(`/api/historico/${historicoId}/editar`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+      } else {
+        await api.post(`/api/arvore/${arvoreId}/historico`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        setEtapa("");
+        setComentario("");
+        setAltura("");
+        setFoto(null);
+        setDataEvento("");
+      }
       onSucesso?.();
     } catch (err) {
       setErro(
         err.response?.data?.detail ??
-          "Não foi possível enviar o acompanhamento agora.",
+          (modo === "editar"
+            ? "Não foi possível salvar as alterações."
+            : "Não foi possível enviar o acompanhamento agora."),
       );
     } finally {
       setEnviando(false);
@@ -81,9 +99,20 @@ export default function FormularioAcompanhamento({
         </select>
       </label>
 
+      {fotoAtualExiste && (
+        <div className="flex flex-col gap-1 text-sm font-medium text-forest-800">
+          Foto atual
+          <img
+            src={marcoInicial.foto}
+            alt="Foto atual deste acompanhamento"
+            className="h-32 w-32 rounded-lg object-cover"
+          />
+        </div>
+      )}
+
       <FileInput
         id="foto-historico"
-        label="Foto (opcional)"
+        label={modo === "editar" ? "Trocar foto (opcional)" : "Foto (opcional)"}
         value={foto}
         onChange={setFoto}
       />
@@ -127,7 +156,13 @@ export default function FormularioAcompanhamento({
           disabled={enviando}
           className="rounded-lg bg-forest-700 px-4 py-2 font-semibold text-white transition hover:bg-forest-600 disabled:opacity-60"
         >
-          {enviando ? "Enviando..." : "Enviar"}
+          {enviando
+            ? modo === "editar"
+              ? "Salvando..."
+              : "Enviando..."
+            : modo === "editar"
+              ? "Salvar alterações"
+              : "Enviar"}
         </button>
         {onCancelar && (
           <button

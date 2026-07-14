@@ -1,16 +1,25 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PainelHistorico from "../../src/components/PainelHistorico";
 import api from "../../src/services/api";
+import {
+  renderComProvedores,
+  salvarUsuarioLogado,
+  usuarioLogado,
+} from "../test-utils";
 
 vi.mock("../../src/services/api", () => ({
   default: { get: vi.fn() },
 }));
 
+beforeEach(() => {
+  api.get.mockResolvedValue({ data: {} });
+});
+
 describe("PainelHistorico", () => {
   it("usa o rótulo da etapa como título e mostra comentário/altura", () => {
-    render(
+    renderComProvedores(
       <PainelHistorico
         evento={{
           etapa: "estufa",
@@ -30,7 +39,7 @@ describe("PainelHistorico", () => {
   it("mostra a data do evento no dia certo quando vem sem hora (YYYY-MM-DD)", () => {
     // Regressão: data_evento vem do banco sem hora; parsear direto com
     // new Date() caía um dia pra trás em fusos atrás de UTC.
-    render(
+    renderComProvedores(
       <PainelHistorico
         evento={{ etapa: "estufa", data_evento: "2026-07-01" }}
         onClose={vi.fn()}
@@ -41,13 +50,15 @@ describe("PainelHistorico", () => {
   });
 
   it("usa 'Atualização' como título quando a etapa não é reconhecida", () => {
-    render(<PainelHistorico evento={{ etapa: null }} onClose={vi.fn()} />);
+    renderComProvedores(
+      <PainelHistorico evento={{ etapa: null }} onClose={vi.fn()} />,
+    );
 
     expect(screen.getByRole("heading", { name: "Atualização" })).toBeInTheDocument();
   });
 
-  it("só mostra 'Registrado em' quando a data difere da data do evento", () => {
-    const { rerender } = render(
+  it("mostra 'Registrado em' quando a data difere da data do evento", () => {
+    renderComProvedores(
       <PainelHistorico
         evento={{
           etapa: "estufa",
@@ -59,8 +70,10 @@ describe("PainelHistorico", () => {
     );
 
     expect(screen.getByText("Registrado em")).toBeInTheDocument();
+  });
 
-    rerender(
+  it("não mostra 'Registrado em' quando a data é igual à data do evento", () => {
+    renderComProvedores(
       <PainelHistorico
         evento={{
           etapa: "estufa",
@@ -79,7 +92,7 @@ describe("PainelHistorico", () => {
       data: { email: "user@florescer.com", nome: null, sobrenome: null },
     });
 
-    render(
+    renderComProvedores(
       <PainelHistorico
         evento={{ etapa: "estufa", registrado_por: "user-9" }}
         onClose={vi.fn()}
@@ -97,7 +110,7 @@ describe("PainelHistorico", () => {
       data: { email: "user@florescer.com", nome: "João", sobrenome: "Pedro" },
     });
 
-    render(
+    renderComProvedores(
       <PainelHistorico
         evento={{ etapa: "estufa", registrado_por: "user-9" }}
         onClose={vi.fn()}
@@ -111,9 +124,71 @@ describe("PainelHistorico", () => {
 
   it("fecha ao clicar no X", async () => {
     const onClose = vi.fn();
-    render(<PainelHistorico evento={{ etapa: "estufa" }} onClose={onClose} />);
+    renderComProvedores(
+      <PainelHistorico evento={{ etapa: "estufa" }} onClose={onClose} />,
+    );
 
     await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("não mostra o lápis de editar para visitante anônimo", () => {
+    renderComProvedores(
+      <PainelHistorico
+        evento={{ etapa: "estufa", registrado_por: "user-1" }}
+        onClose={vi.fn()}
+        onEditar={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Editar" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("não mostra o lápis de editar pra quem não registrou o marco", () => {
+    salvarUsuarioLogado(usuarioLogado());
+
+    renderComProvedores(
+      <PainelHistorico
+        evento={{ etapa: "estufa", registrado_por: "outro-user" }}
+        onClose={vi.fn()}
+        onEditar={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Editar" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra o lápis de editar e chama onEditar pra quem registrou o marco", async () => {
+    salvarUsuarioLogado(usuarioLogado());
+    const onEditar = vi.fn();
+
+    renderComProvedores(
+      <PainelHistorico
+        evento={{ etapa: "estufa", registrado_por: "user-1" }}
+        onClose={vi.fn()}
+        onEditar={onEditar}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    expect(onEditar).toHaveBeenCalled();
+  });
+
+  it("mostra o lápis de editar pro admin, mesmo sem ser quem registrou", () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+
+    renderComProvedores(
+      <PainelHistorico
+        evento={{ etapa: "estufa", registrado_por: "outro-user" }}
+        onClose={vi.fn()}
+        onEditar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
   });
 });

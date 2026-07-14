@@ -161,6 +161,25 @@ def test_cadastrar_arvore_sucesso(client, fake_supabase, foto_teste):
     assert payload_inserido["especie"] == "Ypê Amarelo"
     assert payload_inserido["url_foto_inicial"].startswith("https://")
 
+    # url_ultima_foto começa igual a url_foto_inicial — a capa do card usa
+    # esse campo desde o cadastro, sem precisar de fallback no front.
+    assert payload_inserido["url_ultima_foto"] == payload_inserido["url_foto_inicial"]
+
+
+def test_cadastrar_arvore_sem_foto_grava_url_ultima_foto_nula(client, fake_supabase):
+    configurar_tabela(fake_supabase, "arvores", [{"id": 15, "url_foto_inicial": None}])
+
+    res = client.post(
+        "/api/arvores",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_inserido = fake_supabase.table("arvores").insert.call_args.args[0]
+    assert payload_inserido["url_foto_inicial"] is None
+    assert payload_inserido["url_ultima_foto"] is None
+
 
 def test_cadastrar_arvore_sem_usuario_grava_cadastrado_por_nulo(
     client, fake_supabase, foto_teste
@@ -638,6 +657,46 @@ def test_editar_arvore_sem_foto_nova_preserva_foto_existente(client, fake_supaba
     assert payload_edicao["url_foto_inicial"] == "https://fake.supabase.co/foto-antiga.jpg"
     assert payload_edicao["turma"] == "Pré I A"
 
+    # regressão: sem foto nova, url_ultima_foto não deve ser tocada — senão
+    # uma edição de campo qualquer apagaria uma foto mais recente adicionada
+    # depois via histórico (ver test_editar_arvore_sem_foto_nova_nao_mexe_em_url_ultima_foto).
+    assert "url_ultima_foto" not in payload_edicao
+
+
+def test_editar_arvore_sem_foto_nova_nao_mexe_em_url_ultima_foto(client, fake_supabase):
+    """Regressão: url_ultima_foto pode já estar apontando pra uma foto mais
+    recente que a inicial (gravada por um histórico posterior). Editar outro
+    campo qualquer, sem mandar foto nova, não pode reverter isso de volta pra
+    url_foto_inicial."""
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [
+            {
+                "id": 46,
+                "cadastrado_por": "user-abc",
+                "url_foto_inicial": "https://fake.supabase.co/foto-antiga.jpg",
+                "url_ultima_foto": "https://fake.supabase.co/foto-do-historico.jpg",
+            }
+        ],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/arvore/46/editar",
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "status_viva": "true",
+        },
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
+    assert "url_ultima_foto" not in payload_edicao
+
 
 def test_editar_arvore_com_foto_nova_substitui_a_foto(client, fake_supabase, foto_teste):
     configurar_tabela(
@@ -669,6 +728,7 @@ def test_editar_arvore_com_foto_nova_substitui_a_foto(client, fake_supabase, fot
     assert res.status_code == 200
     payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
     assert payload_edicao["url_foto_inicial"] == nova_url
+    assert payload_edicao["url_ultima_foto"] == nova_url
 
 
 def test_editar_arvore_marca_como_nao_sobreviveu(client, fake_supabase):
@@ -802,8 +862,11 @@ def test_historico_post_sucesso(client, fake_supabase, foto_teste):
     assert payload_inserido["altura_cm"] == 40.5
     assert payload_inserido["registrado_por"] == "user-abc"
 
+    # como esse envio tem foto, url_ultima_foto entra junto no update da árvore
+    # (a foto do marco vira a capa do card).
     payload_status = fake_supabase.table("arvores").update.call_args.args[0]
-    assert payload_status == {"status_viva": True}
+    assert payload_status["status_viva"] is True
+    assert payload_status["url_ultima_foto"] == payload_inserido["url_foto"]
     fake_supabase.table("arvores").eq.assert_any_call("id", 1)
 
 
@@ -891,6 +954,11 @@ def test_historico_post_sem_foto_funciona_so_com_altura(client, fake_supabase):
     assert payload_inserido["url_foto"] is None
     assert payload_inserido["altura_cm"] == 42.5
 
+    # sem foto nesse marco, url_ultima_foto não deve ser tocada (continua
+    # apontando pra última foto real que a árvore já tinha).
+    payload_status = fake_supabase.table("arvores").update.call_args.args[0]
+    assert "url_ultima_foto" not in payload_status
+
 
 def test_historico_post_sem_usuario_logado_retorna_422(client, fake_supabase, foto_teste):
     res = client.post(
@@ -909,6 +977,398 @@ def test_historico_post_erro_interno_retorna_500(client, fake_supabase, foto_tes
         "/api/arvore/1/historico",
         data={"etapa": "estufa", "status_viva": "true"},
         files={"foto": ("acompanhamento.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 500
+
+
+def test_editar_historico_sucesso_pelo_registrador(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [
+            {
+                "id": 5,
+                "arvore_id": 1,
+                "registrado_por": "user-abc",
+                "url_foto": None,
+                "comentario": "40cm",
+            }
+        ],
+    )
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 1, "url_ultima_foto": None, "status_viva": True}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/5/editar",
+        data={
+            "etapa": "plantio",
+            "comentario": "Cresceu bastante",
+            "altura": "55.5",
+            "status_viva": "true",
+        },
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["dados"]["id"] == 5
+
+    payload_historico = fake_supabase.table("historico_arvore").update.call_args.args[0]
+    assert payload_historico["etapa"] == "plantio"
+    assert payload_historico["comentario"] == "Cresceu bastante"
+    assert payload_historico["altura_cm"] == 55.5
+    # sem foto nova: a chave nem deve entrar no payload de update.
+    assert "url_foto" not in payload_historico
+
+    payload_arvore = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_arvore == {"status_viva": True}
+
+
+def test_editar_historico_sem_data_evento_nao_apaga_a_data_existente(client, fake_supabase):
+    """Regressão: 'não desejo informar a data' no front manda a requisição
+    sem data_evento — isso não pode zerar a data que o marco já tinha."""
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [
+            {
+                "id": 14,
+                "arvore_id": 1,
+                "registrado_por": "user-abc",
+                "url_foto": None,
+                "data_evento": "2026-06-01",
+            }
+        ],
+    )
+    configurar_tabela(
+        fake_supabase, "arvores", [{"id": 1, "url_ultima_foto": None, "status_viva": True}]
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/14/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_historico = fake_supabase.table("historico_arvore").update.call_args.args[0]
+    assert "data_evento" not in payload_historico
+
+
+def test_editar_historico_com_data_evento_atualiza_normalmente(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [
+            {
+                "id": 15,
+                "arvore_id": 1,
+                "registrado_por": "user-abc",
+                "url_foto": None,
+                "data_evento": "2026-06-01",
+            }
+        ],
+    )
+    configurar_tabela(
+        fake_supabase, "arvores", [{"id": 1, "url_ultima_foto": None, "status_viva": True}]
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/15/editar",
+        data={"etapa": "estufa", "status_viva": "true", "data_evento": "2026-07-15"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_historico = fake_supabase.table("historico_arvore").update.call_args.args[0]
+    assert payload_historico["data_evento"] == "2026-07-15"
+
+
+def test_editar_historico_sucesso_por_admin_que_nao_registrou(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 6, "arvore_id": 1, "registrado_por": "outro-user", "url_foto": None}],
+    )
+    configurar_tabela(
+        fake_supabase, "arvores", [{"id": 1, "url_ultima_foto": None, "status_viva": True}]
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+
+    res = client.post(
+        "/api/historico/6/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+
+
+def test_editar_historico_sem_ser_registrador_nem_admin_retorna_403(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 7, "arvore_id": 1, "registrado_por": "outro-user", "url_foto": None}],
+    )
+    configurar_tabela(
+        fake_supabase, "arvores", [{"id": 1, "url_ultima_foto": None, "status_viva": True}]
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/7/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        headers={"x-usuario-id": "user-comum"},
+    )
+
+    assert res.status_code == 403
+    fake_supabase.table("historico_arvore").update.assert_not_called()
+    fake_supabase.table("arvores").update.assert_not_called()
+
+
+def test_editar_historico_inexistente_retorna_404(client, fake_supabase):
+    configurar_tabela(fake_supabase, "historico_arvore", [])
+
+    res = client.post(
+        "/api/historico/999/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 404
+
+
+def test_editar_historico_arvore_nao_encontrada_retorna_404(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 8, "arvore_id": 999, "registrado_por": "user-abc", "url_foto": None}],
+    )
+    configurar_tabela(fake_supabase, "arvores", [])
+
+    res = client.post(
+        "/api/historico/8/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 404
+
+
+def test_editar_historico_troca_foto_quando_e_a_capa_atual(
+    client, fake_supabase, foto_teste
+):
+    """O marco editado é dono da foto que hoje é a capa da árvore
+    (url_ultima_foto == url_foto do marco) — trocar a foto do marco deve
+    atualizar a capa também."""
+    foto_antiga = "https://fake.supabase.co/foto-antiga-do-marco.jpg"
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [
+            {
+                "id": 9,
+                "arvore_id": 1,
+                "registrado_por": "user-abc",
+                "url_foto": foto_antiga,
+            }
+        ],
+    )
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 1, "url_ultima_foto": foto_antiga, "status_viva": True}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+    nova_url = fake_supabase.storage.get_public_url.return_value
+
+    res = client.post(
+        "/api/historico/9/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        files={"foto": ("nova.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_historico = fake_supabase.table("historico_arvore").update.call_args.args[0]
+    assert payload_historico["url_foto"] == nova_url
+
+    payload_arvore = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_arvore["url_ultima_foto"] == nova_url
+
+
+def test_editar_historico_troca_foto_nao_mexe_na_capa_quando_nao_e_a_mais_recente(
+    client, fake_supabase, foto_teste
+):
+    """Um marco mais recente já assumiu a capa da árvore — editar a foto
+    deste marco (mais antigo) não pode reverter a capa pra essa foto."""
+    foto_antiga_do_marco = "https://fake.supabase.co/foto-antiga-do-marco.jpg"
+    foto_da_capa_atual = "https://fake.supabase.co/foto-de-um-marco-mais-novo.jpg"
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [
+            {
+                "id": 10,
+                "arvore_id": 1,
+                "registrado_por": "user-abc",
+                "url_foto": foto_antiga_do_marco,
+            }
+        ],
+    )
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 1, "url_ultima_foto": foto_da_capa_atual, "status_viva": True}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/10/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        files={"foto": ("nova.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_arvore = fake_supabase.table("arvores").update.call_args.args[0]
+    assert "url_ultima_foto" not in payload_arvore
+
+
+def test_editar_historico_primeira_foto_do_marco_vira_capa(
+    client, fake_supabase, foto_teste
+):
+    """Regressão: um marco que nunca teve foto (url_foto None) e ganha uma
+    foto agora, pela primeira vez, deve virar a capa da árvore — não tem
+    'foto antiga' pra comparar, então o padrão é assumir que sim."""
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 11, "arvore_id": 1, "registrado_por": "user-abc", "url_foto": None}],
+    )
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 1, "url_ultima_foto": "https://fake.supabase.co/capa-do-cadastro.jpg", "status_viva": True}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+    nova_url = fake_supabase.storage.get_public_url.return_value
+
+    res = client.post(
+        "/api/historico/11/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+        files={"foto": ("primeira.jpg", foto_teste(), "image/jpeg")},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_arvore = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_arvore["url_ultima_foto"] == nova_url
+
+
+def test_editar_historico_sem_foto_nova_nao_mexe_em_url_ultima_foto(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [
+            {
+                "id": 12,
+                "arvore_id": 1,
+                "registrado_por": "user-abc",
+                "url_foto": "https://fake.supabase.co/foto-do-marco.jpg",
+            }
+        ],
+    )
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [
+            {
+                "id": 1,
+                "url_ultima_foto": "https://fake.supabase.co/foto-do-marco.jpg",
+                "status_viva": True,
+            }
+        ],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/12/editar",
+        data={"etapa": "estufa", "comentario": "só corrigindo o texto", "status_viva": "true"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_arvore = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_arvore == {"status_viva": True}
+
+
+def test_editar_historico_marca_como_nao_sobreviveu(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 13, "arvore_id": 1, "registrado_por": "user-abc", "url_foto": None}],
+    )
+    configurar_tabela(
+        fake_supabase, "arvores", [{"id": 1, "url_ultima_foto": None, "status_viva": True}]
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/13/editar",
+        data={"etapa": "pos_plantio", "status_viva": "false"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_arvore = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_arvore["status_viva"] is False
+
+
+def test_editar_historico_sem_etapa_retorna_422(client, fake_supabase):
+    res = client.post(
+        "/api/historico/1/editar",
+        data={"status_viva": "true"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 422
+
+
+def test_editar_historico_sem_status_viva_retorna_422(client, fake_supabase):
+    res = client.post(
+        "/api/historico/1/editar",
+        data={"etapa": "estufa"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 422
+
+
+def test_editar_historico_sem_header_retorna_422(client, fake_supabase):
+    res = client.post(
+        "/api/historico/1/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
+    )
+
+    assert res.status_code == 422
+
+
+def test_editar_historico_erro_banco_retorna_500(client, fake_supabase):
+    tabela = fake_supabase.table("historico_arvore")
+    tabela.execute.side_effect = Exception("falhou")
+
+    res = client.post(
+        "/api/historico/1/editar",
+        data={"etapa": "estufa", "status_viva": "true"},
         headers={"x-usuario-id": "user-abc"},
     )
 

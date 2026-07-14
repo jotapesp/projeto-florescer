@@ -56,7 +56,7 @@ describe("MapaTodasArvores", () => {
             id: 5,
             especie: "Ypê Amarelo",
             nome_crianca: "Ely Jr.",
-            url_foto_inicial: "https://exemplo.com/foto.jpg",
+            url_ultima_foto: "https://exemplo.com/foto.jpg",
             latitude: -18.5,
             longitude: -53.6,
           },

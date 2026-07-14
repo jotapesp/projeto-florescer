@@ -61,7 +61,7 @@ describe("CarrosselArvores", () => {
         id: 1,
         nome_crianca: "Ely",
         especie: "Ypê",
-        url_foto_inicial: "https://exemplo.com/foto.jpg",
+        url_ultima_foto: "https://exemplo.com/foto.jpg",
         status_viva: false,
       },
     ]);
@@ -75,7 +75,7 @@ describe("CarrosselArvores", () => {
         id: 1,
         nome_crianca: "Ely",
         especie: "Ypê",
-        url_foto_inicial: "https://exemplo.com/foto.jpg",
+        url_ultima_foto: "https://exemplo.com/foto.jpg",
         status_viva: true,
       },
     ]);
