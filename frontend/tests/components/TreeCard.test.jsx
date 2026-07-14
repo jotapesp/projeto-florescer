@@ -9,7 +9,8 @@ const arvoreBase = {
   nome_crianca: "Ely Jr.",
   escola: "Escola Estadual Milton Pinheiro",
   comunidade: "Comunidade da Aly",
-  url_foto_inicial: "https://exemplo.com/foto.jpg",
+  url_foto_inicial: "https://exemplo.com/foto-inicial.jpg",
+  url_ultima_foto: "https://exemplo.com/foto.jpg",
   data_plantio: "2026-07-07",
 };
 
@@ -26,9 +27,9 @@ describe("TreeCard", () => {
     expect(screen.getByRole("link")).toHaveAttribute("href", "/arvore/1");
   });
 
-  it("mostra 'Sem foto' quando não há foto inicial", () => {
+  it("mostra 'Sem foto' quando não há foto mais recente", () => {
     renderComProvedores(
-      <TreeCard arvore={{ ...arvoreBase, url_foto_inicial: null }} />,
+      <TreeCard arvore={{ ...arvoreBase, url_ultima_foto: null }} />,
     );
 
     expect(screen.getByText("Sem foto")).toBeInTheDocument();
@@ -64,6 +65,15 @@ describe("TreeCard", () => {
 
     expect(screen.getByAltText("Árvore de Ely Jr.")).not.toHaveClass(
       "grayscale",
+    );
+  });
+
+  it("usa url_ultima_foto como capa, não url_foto_inicial", () => {
+    renderComProvedores(<TreeCard arvore={arvoreBase} />);
+
+    expect(screen.getByAltText("Árvore de Ely Jr.")).toHaveAttribute(
+      "src",
+      "https://exemplo.com/foto.jpg",
     );
   });
 });

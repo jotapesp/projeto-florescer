@@ -27,9 +27,9 @@ function TreeCardCompacto({ arvore }) {
       className="group flex flex-col overflow-hidden rounded-xl border border-forest-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
     >
       <div className="aspect-square w-full overflow-hidden bg-forest-100">
-        {arvore.url_foto_inicial ? (
+        {arvore.url_ultima_foto ? (
           <img
-            src={arvore.url_foto_inicial}
+            src={arvore.url_ultima_foto}
             alt={`Árvore de ${arvore.nome_crianca}`}
             className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${
               arvore.status_viva === false ? "grayscale" : ""

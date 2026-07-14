@@ -52,9 +52,9 @@ export default function MapaTodasArvores({ arvores }) {
           >
             <Popup>
               <div className="flex flex-col items-center gap-2 text-center">
-                {arvore.url_foto_inicial && (
+                {arvore.url_ultima_foto && (
                   <img
-                    src={arvore.url_foto_inicial}
+                    src={arvore.url_ultima_foto}
                     alt={`Árvore de ${arvore.nome_crianca}`}
                     className="h-16 w-16 rounded-lg object-cover"
                   />
