@@ -22,12 +22,21 @@ function agruparEmLinhas(itens, porLinha) {
   return linhas;
 }
 
-function CardMarco({ marco, alturaCard, alturaFoto, tamanhoTexto, onAmpliar }) {
+function CardMarco({
+  marco,
+  alturaCard,
+  alturaFoto,
+  alturaTexto,
+  tamanhoTexto,
+  onAmpliar,
+}) {
   // Com foto: card estilo polaroid (foto em cima, comentário como legenda
   // embaixo, dentro da mesma borda). Sem foto: só um card com o comentário.
   // Os dois usam a mesma altura total (alturaCard) pra ficarem do mesmo
-  // tamanho, e o comentário é truncado em 2 linhas — o texto completo
-  // aparece ao clicar no marco (abre o painel de detalhes).
+  // tamanho, e o comentário é limitado por uma altura fixa (alturaTexto) —
+  // sem reticências (line-clamp gerava um "..." que não se comportava bem
+  // dentro do flex-col); o texto completo aparece ao clicar no marco (abre
+  // o painel de detalhes).
   if (marco.foto) {
     return (
       <button
@@ -41,7 +50,7 @@ function CardMarco({ marco, alturaCard, alturaFoto, tamanhoTexto, onAmpliar }) {
         />
         {marco.comentario && (
           <p
-            className={`line-clamp-2 px-3 py-2 ${tamanhoTexto} text-forest-600`}
+            className={`overflow-hidden ${alturaTexto} shrink-0 px-3 py-2 leading-tight ${tamanhoTexto} text-forest-600`}
           >
             {marco.comentario}
           </p>
@@ -55,7 +64,9 @@ function CardMarco({ marco, alturaCard, alturaFoto, tamanhoTexto, onAmpliar }) {
       <div
         className={`flex w-full ${alturaCard} flex-col justify-center rounded-xl border border-forest-200 bg-white p-3 shadow-sm`}
       >
-        <p className={`line-clamp-2 ${tamanhoTexto} text-forest-600`}>
+        <p
+          className={`overflow-hidden ${alturaTexto} shrink-0 leading-tight ${tamanhoTexto} text-forest-600`}
+        >
           {marco.comentario}
         </p>
       </div>
@@ -87,8 +98,9 @@ function MarcoDesktop({ marco, onAmpliar, onSelecionar }) {
       <div className="mt-2 w-28">
         <CardMarco
           marco={marco}
-          alturaCard="h-40"
+          alturaCard="h-44"
           alturaFoto="h-28"
+          alturaTexto="h-12"
           tamanhoTexto="text-[11px]"
           onAmpliar={onAmpliar}
         />
@@ -130,8 +142,9 @@ export default function Timeline({ marcos }) {
               <div className="mt-2 w-40">
                 <CardMarco
                   marco={marco}
-                  alturaCard="h-52"
+                  alturaCard="h-56"
                   alturaFoto="h-40"
+                  alturaTexto="h-12"
                   tamanhoTexto="text-xs"
                   onAmpliar={setFotoAmpliada}
                 />
