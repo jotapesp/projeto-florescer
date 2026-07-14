@@ -90,4 +90,51 @@ describe("FormularioAcompanhamento", () => {
 
     expect(await screen.findByText("Erro ao enviar")).toBeInTheDocument();
   });
+
+  it("pré-marca o status vivo com statusVivaAtual e envia status_viva sempre", async () => {
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 1 } } });
+
+    render(
+      <FormularioAcompanhamento arvoreId={1} statusVivaAtual={false} />,
+    );
+
+    expect(
+      screen.getByLabelText("Está tudo bem com esta árvore!"),
+    ).not.toBeChecked();
+
+    await userEvent.selectOptions(screen.getByLabelText("Etapa"), "estufa");
+    await userEvent.type(screen.getByLabelText("Altura em cm (opcional)"), "10");
+    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("status_viva")).toBe("false");
+  });
+
+  it("assume vivo (true) quando statusVivaAtual não é informado", async () => {
+    render(<FormularioAcompanhamento arvoreId={1} />);
+
+    expect(
+      screen.getByLabelText("Está tudo bem com esta árvore!"),
+    ).toBeChecked();
+  });
+
+  it("permite desmarcar o status vivo antes de enviar", async () => {
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 1 } } });
+
+    render(
+      <FormularioAcompanhamento arvoreId={1} statusVivaAtual={true} />,
+    );
+
+    await userEvent.click(
+      screen.getByLabelText("Está tudo bem com esta árvore!"),
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Etapa"), "estufa");
+    await userEvent.type(screen.getByLabelText("Altura em cm (opcional)"), "10");
+    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("status_viva")).toBe("false");
+  });
 });

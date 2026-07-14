@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
-import iconeLocalizacao from "../utils/iconeLocalizacao";
+import { iconeArvoreViva } from "../utils/iconeLocalizacao";
 
 function AjustarTamanho() {
   const map = useMap();
@@ -39,7 +39,7 @@ export default function MapaLocalizacaoManual({
       />
       <Marker
         position={posicao}
-        icon={iconeLocalizacao}
+        icon={iconeArvoreViva}
         draggable
         eventHandlers={{ dragend: handleDragEnd }}
       />

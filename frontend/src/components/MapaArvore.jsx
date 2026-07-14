@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
-import iconeLocalizacao from "../utils/iconeLocalizacao";
+import { iconeArvore } from "../utils/iconeLocalizacao";
 
 function AjustarTamanho() {
   const map = useMap();
@@ -12,7 +12,7 @@ function AjustarTamanho() {
   return null;
 }
 
-export default function MapaArvore({ latitude, longitude }) {
+export default function MapaArvore({ latitude, longitude, statusViva }) {
   const posicao = [latitude, longitude];
 
   return (
@@ -26,7 +26,7 @@ export default function MapaArvore({ latitude, longitude }) {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <Marker position={posicao} icon={iconeLocalizacao} />
+      <Marker position={posicao} icon={iconeArvore(statusViva)} />
       <AjustarTamanho />
     </MapContainer>
   );

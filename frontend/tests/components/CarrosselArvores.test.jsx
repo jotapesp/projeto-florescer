@@ -54,4 +54,32 @@ describe("CarrosselArvores", () => {
       behavior: "smooth",
     });
   });
+
+  it("mostra a foto em preto e branco quando a árvore não sobreviveu", () => {
+    renderCarrossel([
+      {
+        id: 1,
+        nome_crianca: "Ely",
+        especie: "Ypê",
+        url_foto_inicial: "https://exemplo.com/foto.jpg",
+        status_viva: false,
+      },
+    ]);
+
+    expect(screen.getByAltText("Árvore de Ely")).toHaveClass("grayscale");
+  });
+
+  it("mostra a foto colorida quando a árvore está viva", () => {
+    renderCarrossel([
+      {
+        id: 1,
+        nome_crianca: "Ely",
+        especie: "Ypê",
+        url_foto_inicial: "https://exemplo.com/foto.jpg",
+        status_viva: true,
+      },
+    ]);
+
+    expect(screen.getByAltText("Árvore de Ely")).not.toHaveClass("grayscale");
+  });
 });

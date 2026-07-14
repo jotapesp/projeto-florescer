@@ -20,6 +20,9 @@ def test_health_check_retorna_healthy(client):
 
 
 def test_cors_libera_origem_do_frontend(client):
+    """Desde que o CORS deixou de ser `allow_origins=["*"]` (travado numa
+    origem específica, via FRONTEND_URL com fallback pro dev server local),
+    a origem liberada volta ecoada literalmente no header, não mais "*"."""
     res = client.options(
         "/api/arvores",
         headers={
@@ -29,4 +32,16 @@ def test_cors_libera_origem_do_frontend(client):
     )
 
     assert res.status_code == 200
-    assert res.headers["access-control-allow-origin"] == "*"
+    assert res.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_cors_bloqueia_origem_desconhecida(client):
+    res = client.options(
+        "/api/arvores",
+        headers={
+            "Origin": "https://site-desconhecido.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+
+    assert "access-control-allow-origin" not in res.headers

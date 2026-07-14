@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import MapaTodasArvores from "../../src/components/MapaTodasArvores";
 import { FIGUEIRAO } from "../../src/constants/localizacaoPadrao";
+import { iconeArvoreViva, iconeArvoreMorta } from "../../src/utils/iconeLocalizacao";
 import { renderComProvedores } from "../test-utils";
 
 vi.mock("react-leaflet", () => ({
@@ -15,11 +16,12 @@ vi.mock("react-leaflet", () => ({
     </div>
   ),
   TileLayer: () => <div data-testid="tile-layer" />,
-  Marker: ({ children, position, interactive }) => (
+  Marker: ({ children, position, interactive, icon }) => (
     <div
       data-testid="marker"
       data-position={JSON.stringify(position)}
       data-interactive={interactive !== false}
+      data-icon-url={icon.options.iconUrl}
     >
       {children}
     </div>
@@ -92,5 +94,40 @@ describe("MapaTodasArvores", () => {
     );
 
     expect(screen.getAllByTestId("marker")).toHaveLength(1);
+  });
+
+  it("usa o ícone de árvore morta só para a árvore com status_viva false", () => {
+    renderComProvedores(
+      <MapaTodasArvores
+        arvores={[
+          {
+            id: 1,
+            especie: "Ypê",
+            nome_crianca: "Ely",
+            latitude: -18.5,
+            longitude: -53.6,
+            status_viva: true,
+          },
+          {
+            id: 2,
+            especie: "Jatobá",
+            nome_crianca: "Maria",
+            latitude: -18.6,
+            longitude: -53.7,
+            status_viva: false,
+          },
+        ]}
+      />,
+    );
+
+    const marcadores = screen.getAllByTestId("marker");
+    expect(marcadores[0]).toHaveAttribute(
+      "data-icon-url",
+      iconeArvoreViva.options.iconUrl,
+    );
+    expect(marcadores[1]).toHaveAttribute(
+      "data-icon-url",
+      iconeArvoreMorta.options.iconUrl,
+    );
   });
 });

@@ -98,6 +98,25 @@ describe("CadastroArvore", () => {
     expect(formData.get("escola")).toBe("EE Milton Pinheiro");
   });
 
+  it("não mostra nem envia o campo de status vivo no cadastro (só existe na edição)", async () => {
+    api.post.mockResolvedValueOnce({ data: { dados: { id: 42 } } });
+
+    renderCadastro();
+    expect(
+      screen.queryByLabelText("Está tudo bem com esta árvore!"),
+    ).not.toBeInTheDocument();
+
+    await preencherFormulario();
+    submeterFormulario();
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore nova")).toBeInTheDocument(),
+    );
+
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("status_viva")).toBeNull();
+  });
+
   it("cadastra a árvore sem foto, só com data de semeadura preenchida", async () => {
     api.post.mockResolvedValueOnce({ data: { dados: { id: 43 } } });
 
@@ -382,6 +401,33 @@ describe("CadastroArvore - modo editar", () => {
     expect(
       screen.queryByText("Localização não encontrada"),
     ).not.toBeInTheDocument();
+  });
+
+  it("pré-marca 'Está tudo bem com esta árvore!' com o status_viva atual e envia no FormData", async () => {
+    api.post.mockResolvedValueOnce({ data: { mensagem: "ok" } });
+
+    renderEdicao({ ...arvoreExistente, status_viva: false });
+
+    expect(
+      screen.getByLabelText("Está tudo bem com esta árvore!"),
+    ).not.toBeChecked();
+
+    fireEvent.submit(document.querySelector("form"));
+
+    await waitFor(() =>
+      expect(screen.getByText("Página da árvore")).toBeInTheDocument(),
+    );
+
+    const [, formData] = api.post.mock.calls[0];
+    expect(formData.get("status_viva")).toBe("false");
+  });
+
+  it("assume vivo (true) quando a árvore não tem status_viva definido ainda", () => {
+    renderEdicao();
+
+    expect(
+      screen.getByLabelText("Está tudo bem com esta árvore!"),
+    ).toBeChecked();
   });
 
   it("pré-preenche o nome do monitor já vinculado à árvore", async () => {

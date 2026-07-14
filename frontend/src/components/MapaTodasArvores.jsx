@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import { Link } from "react-router-dom";
-import iconeLocalizacao from "../utils/iconeLocalizacao";
+import { iconeArvore } from "../utils/iconeLocalizacao";
 import { FIGUEIRAO } from "../constants/localizacaoPadrao";
 
 function AjustarVisao({ pontos }) {
@@ -42,13 +42,13 @@ export default function MapaTodasArvores({ arvores }) {
       />
 
       {arvoresComLocalizacao.length === 0 ? (
-        <Marker position={FIGUEIRAO} icon={iconeLocalizacao} interactive={false} />
+        <Marker position={FIGUEIRAO} icon={iconeArvore(true)} interactive={false} />
       ) : (
         arvoresComLocalizacao.map((arvore) => (
           <Marker
             key={arvore.id}
             position={[arvore.latitude, arvore.longitude]}
-            icon={iconeLocalizacao}
+            icon={iconeArvore(arvore.status_viva)}
           >
             <Popup>
               <div className="flex flex-col items-center gap-2 text-center">

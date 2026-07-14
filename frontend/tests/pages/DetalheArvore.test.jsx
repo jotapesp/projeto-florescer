@@ -202,6 +202,22 @@ describe("DetalheArvore", () => {
     );
   });
 
+  it("pré-marca o status vivo do formulário de acompanhamento com o status_viva atual da árvore", async () => {
+    salvarUsuarioLogado(usuarioLogado());
+    configurarRespostasIniciais([], { ...arvore, status_viva: false });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    await userEvent.click(
+      screen.getByRole("button", { name: "Adicionar foto de acompanhamento" }),
+    );
+
+    expect(
+      screen.getByLabelText("Está tudo bem com esta árvore!"),
+    ).not.toBeChecked();
+  });
+
   it("não mostra o ícone de QR Code quando a árvore não tem url_qrcode", async () => {
     configurarRespostasIniciais([]);
 
@@ -275,5 +291,28 @@ describe("DetalheArvore", () => {
     await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
 
     expect(screen.queryByText("Localização da árvore")).not.toBeInTheDocument();
+  });
+
+  it("mostra o ícone de árvore viva quando status_viva não é false", async () => {
+    configurarRespostasIniciais([], { ...arvore, status_viva: true });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    expect(screen.getByRole("img", { name: "Árvore viva" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("img", { name: "Árvore não sobreviveu" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra o ícone de árvore morta quando status_viva é false", async () => {
+    configurarRespostasIniciais([], { ...arvore, status_viva: false });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    expect(
+      screen.getByRole("img", { name: "Árvore não sobreviveu" }),
+    ).toBeInTheDocument();
   });
 });

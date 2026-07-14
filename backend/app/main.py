@@ -19,7 +19,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[os.getenv("FRONTEND_URL"), "http://localhost:5173"],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -162,6 +162,7 @@ async def editar_arvore(
     longitude: float = Form(None),
     id_monitor: int = Form(None),
     id_responsavel_legal: int = Form(None),
+    status_viva: bool = Form(...)
 ):
     try:
         banco_response = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
@@ -213,6 +214,7 @@ async def editar_arvore(
             "longitude": longitude,
             "id_monitor": id_monitor,
             "id_responsavel_legal": id_responsavel_legal,
+            "status_viva": status_viva
         }
 
         banco_response = (
@@ -374,7 +376,8 @@ async def adicionar_historico(
     foto: UploadFile = File(None),
     x_usuario_id: str = Header(..., description="ID do usuário logado que está adicionando a foto"),
     altura: float = Form(None),
-    data_evento: date = Form(None)
+    data_evento: date = Form(None),
+    status_viva: bool = Form(...)
 ):
     try:
         url_foto = None
@@ -402,10 +405,12 @@ async def adicionar_historico(
         }
 
         banco_response = supabase.table("historico_arvore").insert(dados_insercao).execute()
+        banco_response_st_update = supabase.table("arvores").update({"status_viva": status_viva}).eq("id", arvore_id).execute()
 
         return {
             "mensagem": "Dados de acompanhamento adicionados",
-            "dados": banco_response.data[0]
+            "dados_historico": banco_response.data[0],
+            "dados_arvore": banco_response_st_update.data[0]
         }
 
     except Exception as e:
@@ -817,7 +822,7 @@ async def subir_foto(
     legenda: str = Form(None),
     foto: UploadFile = File(...),
     x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição"),
-    arvore_ids: List[int] = Form(None)
+    arvore_ids: List[int] = Form(None),
 ):
      
     try:

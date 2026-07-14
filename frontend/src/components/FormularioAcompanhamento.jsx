@@ -2,14 +2,21 @@ import { useState } from "react";
 import api from "../services/api";
 import FileInput from "./FileInput";
 import CampoDataOpcional from "./CampoDataOpcional";
+import CampoStatusViva from "./CampoStatusViva";
 import { ETAPA_LABEL } from "../constants/etapas";
 
-export default function FormularioAcompanhamento({ arvoreId, onSucesso, onCancelar }) {
+export default function FormularioAcompanhamento({
+  arvoreId,
+  statusVivaAtual,
+  onSucesso,
+  onCancelar,
+}) {
   const [etapa, setEtapa] = useState("");
   const [comentario, setComentario] = useState("");
   const [altura, setAltura] = useState("");
   const [foto, setFoto] = useState(null);
   const [dataEvento, setDataEvento] = useState("");
+  const [statusViva, setStatusViva] = useState(statusVivaAtual ?? true);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState(null);
 
@@ -30,6 +37,7 @@ export default function FormularioAcompanhamento({ arvoreId, onSucesso, onCancel
     if (altura) formData.append("altura", altura);
     if (foto) formData.append("foto", foto);
     if (dataEvento) formData.append("data_evento", dataEvento);
+    formData.append("status_viva", statusViva);
 
     try {
       await api.post(`/api/arvore/${arvoreId}/historico`, formData, {
@@ -108,6 +116,8 @@ export default function FormularioAcompanhamento({ arvoreId, onSucesso, onCancel
         value={dataEvento}
         onChange={setDataEvento}
       />
+
+      <CampoStatusViva value={statusViva} onChange={setStatusViva} />
 
       {erro && <p className="text-sm text-red-600">{erro}</p>}
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PainelMapa from "../../src/components/PainelMapa";
+import { iconeArvoreViva, iconeArvoreMorta } from "../../src/utils/iconeLocalizacao";
 
 vi.mock("react-leaflet", () => ({
   MapContainer: ({ children, center, zoom }) => (
@@ -14,8 +15,12 @@ vi.mock("react-leaflet", () => ({
     </div>
   ),
   TileLayer: () => <div data-testid="tile-layer" />,
-  Marker: ({ children, position }) => (
-    <div data-testid="marker" data-position={JSON.stringify(position)}>
+  Marker: ({ children, position, icon }) => (
+    <div
+      data-testid="marker"
+      data-position={JSON.stringify(position)}
+      data-icon-url={icon.options.iconUrl}
+    >
       {children}
     </div>
   ),
@@ -67,5 +72,30 @@ describe("PainelMapa", () => {
 
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("repassa statusViva pro ícone do marcador", () => {
+    render(
+      <PainelMapa
+        latitude={-18.5}
+        longitude={-53.6}
+        statusViva={false}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("marker")).toHaveAttribute(
+      "data-icon-url",
+      iconeArvoreMorta.options.iconUrl,
+    );
+  });
+
+  it("usa o ícone de árvore viva quando statusViva não é informado", () => {
+    render(<PainelMapa latitude={-18.5} longitude={-53.6} onClose={vi.fn()} />);
+
+    expect(screen.getByTestId("marker")).toHaveAttribute(
+      "data-icon-url",
+      iconeArvoreViva.options.iconUrl,
+    );
   });
 });

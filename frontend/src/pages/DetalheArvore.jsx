@@ -8,6 +8,8 @@ import Lightbox from "../components/Lightbox";
 import FormularioAcompanhamento from "../components/FormularioAcompanhamento";
 import PainelMapa from "../components/PainelMapa";
 import PainelDireito from "../components/PainelDireito";
+import arvoreVivaIcone from "../assets/tree_Alive.svg";
+import arvoreMortaIcone from "../assets/dead-tree2.svg";
 
 function IconeLocalizacao() {
   return (
@@ -154,7 +156,7 @@ export default function DetalheArvore() {
         ← Voltar
       </Link>
 
-      <div className="mb-8 mt-4 flex items-start justify-between gap-3">
+      <div className="mt-4 flex items-start justify-between gap-3">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wide text-forest-500">
             {arvore.nome_crianca}
@@ -217,6 +219,21 @@ export default function DetalheArvore() {
         </div>
       </div>
 
+      <div className="mb-8 mt-2 flex justify-end">
+        <span
+          title={arvore.status_viva === false ? "Árvore não sobreviveu" : "Árvore viva"}
+          role="img"
+          aria-label={arvore.status_viva === false ? "Árvore não sobreviveu" : "Árvore viva"}
+          className="flex h-9 w-9 items-center justify-center rounded-full text-forest-600"
+        >
+          <img
+            src={arvore.status_viva === false ? arvoreMortaIcone : arvoreVivaIcone}
+            alt=""
+            className="h-5 w-5"
+          />
+        </span>
+      </div>
+
       {mostrarQrcode && (
         <Lightbox
           src={arvore.url_qrcode}
@@ -229,6 +246,7 @@ export default function DetalheArvore() {
         <PainelMapa
           latitude={arvore.latitude}
           longitude={arvore.longitude}
+          statusViva={arvore.status_viva}
           onClose={() => setMostrarMapa(false)}
         />
       )}
@@ -256,6 +274,7 @@ export default function DetalheArvore() {
         {mostrarForm && (
           <FormularioAcompanhamento
             arvoreId={id}
+            statusVivaAtual={arvore.status_viva}
             onSucesso={async () => {
               setMostrarForm(false);
               await carregarDados();

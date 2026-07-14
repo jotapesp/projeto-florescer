@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import FileInput from "../components/FileInput";
+import CampoStatusViva from "../components/CampoStatusViva";
 import CamposArvoreExtras from "../components/CamposArvoreExtras";
 import PainelLocalizacaoManual from "../components/PainelLocalizacaoManual";
 import PopupSelecionarPessoa from "../components/PopupSelecionarPessoa";
@@ -20,6 +21,7 @@ export default function CadastroArvore({
   const [escola, setEscola] = useState(arvoreInicial?.escola ?? "");
   const [comunidade, setComunidade] = useState(arvoreInicial?.comunidade ?? "");
   const [foto, setFoto] = useState(null);
+  const [statusViva, setStatusViva] = useState(arvoreInicial?.status_viva ?? true);
 
   const [latitude, setLatitude] = useState(arvoreInicial?.latitude ?? null);
   const [longitude, setLongitude] = useState(arvoreInicial?.longitude ?? null);
@@ -100,6 +102,7 @@ export default function CadastroArvore({
     if (monitorSelecionado) formData.append("id_monitor", monitorSelecionado.id);
     if (responsavelSelecionado)
       formData.append("id_responsavel_legal", responsavelSelecionado.id);
+    if (modo === "editar") formData.append("status_viva", statusViva);
 
     try {
       if (modo === "editar") {
@@ -230,6 +233,10 @@ export default function CadastroArvore({
           value={foto}
           onChange={setFoto}
         />
+
+        {modo === "editar" && (
+          <CampoStatusViva value={statusViva} onChange={setStatusViva} />
+        )}
 
         <div className="mt-2 flex flex-col gap-4 border-t border-forest-200 pt-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-forest-500">

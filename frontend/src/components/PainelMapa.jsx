@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import MapaArvore from "./MapaArvore";
 
-export default function PainelMapa({ latitude, longitude, onClose }) {
+export default function PainelMapa({ latitude, longitude, statusViva, onClose }) {
   useEffect(() => {
     function handleKeyDown(event) {
       if (event.key === "Escape") onClose();
@@ -46,7 +46,11 @@ export default function PainelMapa({ latitude, longitude, onClose }) {
         </div>
 
         <div className="isolate flex-1 overflow-hidden rounded-lg">
-          <MapaArvore latitude={latitude} longitude={longitude} />
+          <MapaArvore
+            latitude={latitude}
+            longitude={longitude}
+            statusViva={statusViva}
+          />
         </div>
       </div>
     </div>

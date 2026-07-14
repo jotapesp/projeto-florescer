@@ -50,4 +50,20 @@ describe("TreeCard", () => {
 
     expect(screen.getByText("Plantada em 07/07/2026")).toBeInTheDocument();
   });
+
+  it("mostra a foto em preto e branco quando a árvore não sobreviveu", () => {
+    renderComProvedores(
+      <TreeCard arvore={{ ...arvoreBase, status_viva: false }} />,
+    );
+
+    expect(screen.getByAltText("Árvore de Ely Jr.")).toHaveClass("grayscale");
+  });
+
+  it("mostra a foto colorida quando a árvore está viva", () => {
+    renderComProvedores(<TreeCard arvore={arvoreBase} />);
+
+    expect(screen.getByAltText("Árvore de Ely Jr.")).not.toHaveClass(
+      "grayscale",
+    );
+  });
 });

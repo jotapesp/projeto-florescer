@@ -16,7 +16,9 @@ export default function TreeCard({ arvore }) {
           <img
             src={arvore.url_foto_inicial}
             alt={`Árvore de ${arvore.nome_crianca}`}
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${
+              arvore.status_viva === false ? "grayscale" : ""
+            }`}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-forest-400">

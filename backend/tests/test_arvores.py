@@ -432,6 +432,7 @@ def test_editar_arvore_sucesso_pelo_dono(client, fake_supabase):
             "nome_crianca": "Ely",
             "escola": "EE X",
             "data_plantio": "2026-09-10",
+            "status_viva": "true",
         },
         headers={"x-usuario-id": "user-abc"},
     )
@@ -441,6 +442,7 @@ def test_editar_arvore_sucesso_pelo_dono(client, fake_supabase):
 
     payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
     assert payload_edicao["data_plantio"] == "2026-09-10"
+    assert payload_edicao["status_viva"] is True
     fake_supabase.table("arvores").eq.assert_any_call("id", 40)
 
 
@@ -460,6 +462,7 @@ def test_editar_arvore_aceita_id_monitor_e_id_responsavel_legal(client, fake_sup
             "escola": "EE X",
             "id_monitor": "3",
             "id_responsavel_legal": "4",
+            "status_viva": "true",
         },
         headers={"x-usuario-id": "user-abc"},
     )
@@ -498,6 +501,7 @@ def test_editar_arvore_com_semeadura_plantio_e_local_destino_juntos(client, fake
             "local_destino": "Espaço urbano",
             "data_semeadura": "2026-05-01",
             "data_plantio": "2026-09-10",
+            "status_viva": "true",
         },
         headers={"x-usuario-id": "user-abc"},
     )
@@ -520,7 +524,12 @@ def test_editar_arvore_sucesso_por_admin_que_nao_cadastrou(client, fake_supabase
 
     res = client.post(
         "/api/arvore/41/editar",
-        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "status_viva": "true",
+        },
         headers={"x-usuario-id": "admin-1"},
     )
 
@@ -539,7 +548,12 @@ def test_editar_arvore_sem_ser_dono_nem_admin_retorna_403(client, fake_supabase)
 
     res = client.post(
         "/api/arvore/42/editar",
-        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "status_viva": "true",
+        },
         headers={"x-usuario-id": "user-comum"},
     )
 
@@ -559,7 +573,12 @@ def test_editar_arvore_sem_perfil_encontrado_nao_derruba_com_500(client, fake_su
 
     res = client.post(
         "/api/arvore/43/editar",
-        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "status_viva": "true",
+        },
         headers={"x-usuario-id": "user-abc"},
     )
 
@@ -571,7 +590,12 @@ def test_editar_arvore_inexistente_retorna_404(client, fake_supabase):
 
     res = client.post(
         "/api/arvore/999/editar",
-        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "status_viva": "true",
+        },
         headers={"x-usuario-id": "user-abc"},
     )
 
@@ -604,6 +628,7 @@ def test_editar_arvore_sem_foto_nova_preserva_foto_existente(client, fake_supaba
             "nome_crianca": "Ely",
             "escola": "EE X",
             "turma": "Pré I A",
+            "status_viva": "true",
         },
         headers={"x-usuario-id": "user-abc"},
     )
@@ -631,7 +656,12 @@ def test_editar_arvore_com_foto_nova_substitui_a_foto(client, fake_supabase, fot
 
     res = client.post(
         "/api/arvore/45/editar",
-        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "status_viva": "true",
+        },
         files={"foto": ("nova.jpg", foto_teste(), "image/jpeg")},
         headers={"x-usuario-id": "user-abc"},
     )
@@ -639,6 +669,48 @@ def test_editar_arvore_com_foto_nova_substitui_a_foto(client, fake_supabase, fot
     assert res.status_code == 200
     payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
     assert payload_edicao["url_foto_inicial"] == nova_url
+
+
+def test_editar_arvore_marca_como_nao_sobreviveu(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 48, "cadastrado_por": "user-abc", "url_foto_inicial": None}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/arvore/48/editar",
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "status_viva": "false",
+        },
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_edicao = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_edicao["status_viva"] is False
+
+
+def test_editar_arvore_sem_status_viva_retorna_422(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 49, "cadastrado_por": "user-abc", "url_foto_inicial": None}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/arvore/49/editar",
+        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 422
+    fake_supabase.table("arvores").update.assert_not_called()
 
 
 def test_editar_arvore_sem_header_retorna_422(client, fake_supabase):
@@ -666,7 +738,12 @@ def test_editar_arvore_erro_banco_retorna_500(client, fake_supabase):
 
     res = client.post(
         "/api/arvore/47/editar",
-        data={"especie": "Ypê", "nome_crianca": "Ely", "escola": "EE X"},
+        data={
+            "especie": "Ypê",
+            "nome_crianca": "Ely",
+            "escola": "EE X",
+            "status_viva": "true",
+        },
         headers={"x-usuario-id": "user-abc"},
     )
 
@@ -699,17 +776,24 @@ def test_historico_post_sucesso(client, fake_supabase, foto_teste):
         "historico_arvore",
         [{"id": 5, "arvore_id": 1, "comentario": "40cm"}],
     )
+    configurar_tabela(fake_supabase, "arvores", [{"id": 1, "status_viva": True}])
 
     res = client.post(
         "/api/arvore/1/historico",
-        data={"comentario": "A muda já está com 40cm", "etapa": "estufa", "altura": "40.5"},
+        data={
+            "comentario": "A muda já está com 40cm",
+            "etapa": "estufa",
+            "altura": "40.5",
+            "status_viva": "true",
+        },
         files={"foto": ("acompanhamento.jpg", foto_teste(), "image/jpeg")},
         headers={"x-usuario-id": "user-abc"},
     )
 
     assert res.status_code == 200
     body = res.json()
-    assert body["dados"]["id"] == 5
+    assert body["dados_historico"]["id"] == 5
+    assert body["dados_arvore"]["id"] == 1
 
     payload_inserido = fake_supabase.table("historico_arvore").insert.call_args.args[0]
     assert payload_inserido["arvore_id"] == 1
@@ -717,6 +801,10 @@ def test_historico_post_sucesso(client, fake_supabase, foto_teste):
     assert payload_inserido["etapa"] == "estufa"
     assert payload_inserido["altura_cm"] == 40.5
     assert payload_inserido["registrado_por"] == "user-abc"
+
+    payload_status = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_status == {"status_viva": True}
+    fake_supabase.table("arvores").eq.assert_any_call("id", 1)
 
 
 def test_historico_post_com_data_evento_serializa_como_string(client, fake_supabase):
@@ -729,10 +817,11 @@ def test_historico_post_com_data_evento_serializa_como_string(client, fake_supab
         "historico_arvore",
         [{"id": 6, "arvore_id": 1, "comentario": "Semeadura retroativa"}],
     )
+    configurar_tabela(fake_supabase, "arvores", [{"id": 1, "status_viva": True}])
 
     res = client.post(
         "/api/arvore/1/historico",
-        data={"etapa": "semeadura", "data_evento": "2026-01-15"},
+        data={"etapa": "semeadura", "data_evento": "2026-01-15", "status_viva": "true"},
         headers={"x-usuario-id": "user-abc"},
     )
 
@@ -741,6 +830,36 @@ def test_historico_post_com_data_evento_serializa_como_string(client, fake_supab
     payload_inserido = fake_supabase.table("historico_arvore").insert.call_args.args[0]
     assert payload_inserido["data_evento"] == "2026-01-15"
     assert isinstance(payload_inserido["data_evento"], str)
+
+
+def test_historico_post_marca_arvore_como_nao_sobreviveu(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 7, "arvore_id": 1, "comentario": "Não resistiu"}],
+    )
+    configurar_tabela(fake_supabase, "arvores", [{"id": 1, "status_viva": False}])
+
+    res = client.post(
+        "/api/arvore/1/historico",
+        data={"etapa": "pos_plantio", "comentario": "Não resistiu", "status_viva": "false"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_status = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_status == {"status_viva": False}
+
+
+def test_historico_post_sem_status_viva_retorna_422(client, fake_supabase):
+    res = client.post(
+        "/api/arvore/1/historico",
+        data={"etapa": "estufa", "altura": "10"},
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 422
+    fake_supabase.table("historico_arvore").insert.assert_not_called()
 
 
 def test_historico_post_etapa_e_obrigatoria_retorna_422(client, fake_supabase):
@@ -759,10 +878,11 @@ def test_historico_post_sem_foto_funciona_so_com_altura(client, fake_supabase):
     configurar_tabela(
         fake_supabase, "historico_arvore", [{"id": 6, "arvore_id": 1, "altura_cm": 42.5}]
     )
+    configurar_tabela(fake_supabase, "arvores", [{"id": 1, "status_viva": True}])
 
     res = client.post(
         "/api/arvore/1/historico",
-        data={"etapa": "estufa", "altura": "42.5"},
+        data={"etapa": "estufa", "altura": "42.5", "status_viva": "true"},
         headers={"x-usuario-id": "user-abc"},
     )
 
@@ -787,7 +907,7 @@ def test_historico_post_erro_interno_retorna_500(client, fake_supabase, foto_tes
 
     res = client.post(
         "/api/arvore/1/historico",
-        data={"etapa": "estufa"},
+        data={"etapa": "estufa", "status_viva": "true"},
         files={"foto": ("acompanhamento.jpg", foto_teste(), "image/jpeg")},
         headers={"x-usuario-id": "user-abc"},
     )
