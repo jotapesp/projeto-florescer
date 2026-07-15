@@ -237,6 +237,25 @@ async def editar_arvore(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro interno no servidor: {str(e)}")
 
+@app.post("/api/arvore/{arvore_id}/apagar")
+async def apagar_arvore(
+    arvore_id: int,
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")):
+    try:
+        checa_perfil = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+        if not checa_perfil.data or checa_perfil.data[0]["role"] != "admin":
+            raise HTTPException(status_code=403, detail="Acesso negado: Apenas administradores podem apagar árvores.")
+        banco_response = (
+            supabase.table("arvores")
+            .delete().eq("id", arvore_id)
+            .execute()
+        )
+        return {"status": f"Árvore {arvore_id} apagada"}
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao apagar árvore: {str(e)}")
+
 @app.post("/api/admin/confirmar-consentimento/{arvore_id}")
 async def confirmar_consentimento(
     arvore_id: int,
@@ -504,6 +523,49 @@ async def editar_historico(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao adicionar dados de acompanhamento: {str(e)}")
 
+@app.post("/api/historico/{historico_id}/apagar")
+async def apagar_historico(
+    historico_id: int,
+    x_usuario_id: str = Header(..., description="ID do usuário que está fazendo a requisição")):
+    try:
+        banco_response_info_existente = supabase.table("historico_arvore").select("*").eq("id", historico_id).execute()
+        if not banco_response_info_existente.data:
+            raise HTTPException(status_code=404, detail=f"Histórico {historico_id} não encontrado.")
+        arvore_id = banco_response_info_existente.data[0]["arvore_id"]
+        banco_response_arv = supabase.table("arvores").select("*").eq("id", arvore_id).execute()
+        if not banco_response_arv.data:
+            raise HTTPException(status_code=404, detail=f"Impossível buscar info da árvore {arvore_id}.")
+        registrado_por = banco_response_info_existente.data[0]["registrado_por"]
+        papel = supabase.table("perfis").select("role").eq("id", x_usuario_id).execute()
+        admin_flag = False
+        if papel.data:
+            admin_flag = (papel.data[0]["role"] == "admin")
+        if (x_usuario_id != registrado_por) and not admin_flag:
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: Apenas administradores ou o usuário que cadastrou essa marco podem apagá-lo"
+            )
+        banco_response = (
+            supabase.table("historico_arvore")
+            .delete().eq("id", historico_id)
+            .execute()
+        )
+        url_historico = banco_response_info_existente.data[0]["url_foto"]
+        url_ultima_foto = banco_response_arv.data[0]["url_ultima_foto"]
+        url_foto_inicial = banco_response_arv.data[0]["url_foto_inicial"]
+        if url_historico == url_ultima_foto:
+            banco_response_ult_foto = supabase.table("historico_arvore").select("*").eq("arvore_id", arvore_id).filter("url_foto", "not.is", "null").order("data_atualizacao", desc=True).execute()
+            if banco_response_ult_foto.data:
+                url_nova_ultima_foto = banco_response_ult_foto.data[0]["url_foto"]
+            else:
+                url_nova_ultima_foto = url_foto_inicial
+            banco_response_up_arv = supabase.table("arvores").update({"url_ultima_foto": url_nova_ultima_foto}).eq("id", arvore_id).execute()
+
+        return {"status": f"Marco {historico_id} apagado"}
+    except HTTPException as http_err:
+        raise http_err
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao apagar marco: {str(e)}")
 
 @app.post("/api/admin/usuarios")
 async def cadastrar_usuario(
