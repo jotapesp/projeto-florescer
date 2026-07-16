@@ -430,6 +430,63 @@ def test_cadastrar_arvore_sem_campos_obrigatorios_retorna_422(client, fake_supab
     assert res.status_code == 422
 
 
+def test_apagar_arvore_sucesso_por_admin(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+
+    res = client.post(
+        "/api/arvore/1/apagar",
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["status"] == "Árvore 1 apagada"
+    fake_supabase.table("arvores").delete.assert_called_once()
+    fake_supabase.table("arvores").eq.assert_any_call("id", 1)
+
+
+def test_apagar_arvore_sem_ser_admin_retorna_403(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/arvore/1/apagar",
+        headers={"x-usuario-id": "user-comum"},
+    )
+
+    assert res.status_code == 403
+    fake_supabase.table("arvores").delete.assert_not_called()
+
+
+def test_apagar_arvore_sem_perfil_retorna_403(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [])
+
+    res = client.post(
+        "/api/arvore/1/apagar",
+        headers={"x-usuario-id": "user-sem-perfil"},
+    )
+
+    assert res.status_code == 403
+
+
+def test_apagar_arvore_sem_header_retorna_422(client, fake_supabase):
+    res = client.post("/api/arvore/1/apagar")
+
+    assert res.status_code == 422
+
+
+def test_apagar_arvore_erro_banco_retorna_500(client, fake_supabase):
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+    tabela = fake_supabase.table("arvores")
+    tabela.execute.side_effect = Exception("falhou")
+
+    res = client.post(
+        "/api/arvore/1/apagar",
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 500
+    assert "Erro ao apagar árvore" in res.json()["detail"]
+
+
 def test_editar_arvore_sucesso_pelo_dono(client, fake_supabase):
     configurar_tabela(
         fake_supabase,
@@ -1403,4 +1460,223 @@ def test_editar_historico_erro_banco_retorna_500(client, fake_supabase):
     )
 
     assert res.status_code == 500
-    assert "Erro ao adicionar dados de acompanhamento" in res.json()["detail"]
+    assert "Erro ao editar dados de acompanhamento" in res.json()["detail"]
+
+
+def test_apagar_historico_sucesso_pelo_registrador_sem_mexer_na_capa(client, fake_supabase):
+    """Marco apagado não era o dono da capa atual — a árvore não deve ser
+    atualizada nenhuma vez."""
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [
+            {
+                "id": 20,
+                "arvore_id": 1,
+                "registrado_por": "user-abc",
+                "url_foto": "https://fake.supabase.co/foto-do-marco.jpg",
+            }
+        ],
+    )
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [
+            {
+                "id": 1,
+                "url_ultima_foto": "https://fake.supabase.co/capa-atual.jpg",
+                "url_foto_inicial": "https://fake.supabase.co/capa-do-cadastro.jpg",
+            }
+        ],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/20/apagar",
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["status"] == "Marco 20 apagado"
+    fake_supabase.table("historico_arvore").delete.assert_called_once()
+    fake_supabase.table("arvores").update.assert_not_called()
+
+
+def test_apagar_historico_sucesso_por_admin_que_nao_registrou(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 21, "arvore_id": 1, "registrado_por": "outro-user", "url_foto": None}],
+    )
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 1, "url_ultima_foto": None, "url_foto_inicial": None}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "admin"}])
+
+    res = client.post(
+        "/api/historico/21/apagar",
+        headers={"x-usuario-id": "admin-1"},
+    )
+
+    assert res.status_code == 200
+
+
+def test_apagar_historico_sem_ser_registrador_nem_admin_retorna_403(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 22, "arvore_id": 1, "registrado_por": "outro-user", "url_foto": None}],
+    )
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [{"id": 1, "url_ultima_foto": None, "url_foto_inicial": None}],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    res = client.post(
+        "/api/historico/22/apagar",
+        headers={"x-usuario-id": "user-comum"},
+    )
+
+    assert res.status_code == 403
+    fake_supabase.table("historico_arvore").delete.assert_not_called()
+
+
+def test_apagar_historico_inexistente_retorna_404(client, fake_supabase):
+    configurar_tabela(fake_supabase, "historico_arvore", [])
+
+    res = client.post(
+        "/api/historico/999/apagar",
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 404
+
+
+def test_apagar_historico_arvore_nao_encontrada_retorna_404(client, fake_supabase):
+    configurar_tabela(
+        fake_supabase,
+        "historico_arvore",
+        [{"id": 23, "arvore_id": 999, "registrado_por": "user-abc", "url_foto": None}],
+    )
+    configurar_tabela(fake_supabase, "arvores", [])
+
+    res = client.post(
+        "/api/historico/23/apagar",
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 404
+
+
+def test_apagar_historico_era_a_capa_reverte_pro_proximo_marco_com_foto(client, fake_supabase):
+    """Marco apagado era o dono da capa atual, e existe outro marco com foto
+    — a capa deve passar pra foto desse outro marco (o mais recente)."""
+    foto_do_marco_apagado = "https://fake.supabase.co/foto-apagada.jpg"
+    foto_do_proximo_marco = "https://fake.supabase.co/foto-do-proximo.jpg"
+
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [
+            {
+                "id": 1,
+                "url_ultima_foto": foto_do_marco_apagado,
+                "url_foto_inicial": "https://fake.supabase.co/capa-do-cadastro.jpg",
+            }
+        ],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    # depois do delete, a rota faz uma NOVA busca em historico_arvore pra
+    # achar o próximo marco com foto — o mock precisa devolver esse segundo
+    # resultado a partir dessa chamada em diante.
+    fake_supabase.table("historico_arvore").execute.side_effect = [
+        resultado(
+            [
+                {
+                    "id": 24,
+                    "arvore_id": 1,
+                    "registrado_por": "user-abc",
+                    "url_foto": foto_do_marco_apagado,
+                }
+            ]
+        ),
+        resultado([]),  # retorno do .delete().execute()
+        resultado([{"id": 18, "url_foto": foto_do_proximo_marco}]),
+    ]
+
+    res = client.post(
+        "/api/historico/24/apagar",
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_arvore = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_arvore == {"url_ultima_foto": foto_do_proximo_marco}
+
+
+def test_apagar_historico_era_a_capa_sem_outro_marco_reverte_pro_cadastro(client, fake_supabase):
+    """Marco apagado era o dono da capa atual, e não existe nenhum outro
+    marco com foto — a capa deve voltar pra foto do cadastro."""
+    foto_do_marco_apagado = "https://fake.supabase.co/foto-apagada.jpg"
+    foto_do_cadastro = "https://fake.supabase.co/capa-do-cadastro.jpg"
+
+    configurar_tabela(
+        fake_supabase,
+        "arvores",
+        [
+            {
+                "id": 1,
+                "url_ultima_foto": foto_do_marco_apagado,
+                "url_foto_inicial": foto_do_cadastro,
+            }
+        ],
+    )
+    configurar_tabela(fake_supabase, "perfis", [{"role": "user"}])
+
+    fake_supabase.table("historico_arvore").execute.side_effect = [
+        resultado(
+            [
+                {
+                    "id": 25,
+                    "arvore_id": 1,
+                    "registrado_por": "user-abc",
+                    "url_foto": foto_do_marco_apagado,
+                }
+            ]
+        ),
+        resultado([]),  # retorno do .delete().execute()
+        resultado([]),  # nenhum outro marco com foto
+    ]
+
+    res = client.post(
+        "/api/historico/25/apagar",
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 200
+    payload_arvore = fake_supabase.table("arvores").update.call_args.args[0]
+    assert payload_arvore == {"url_ultima_foto": foto_do_cadastro}
+
+
+def test_apagar_historico_sem_header_retorna_422(client, fake_supabase):
+    res = client.post("/api/historico/1/apagar")
+
+    assert res.status_code == 422
+
+
+def test_apagar_historico_erro_banco_retorna_500(client, fake_supabase):
+    tabela = fake_supabase.table("historico_arvore")
+    tabela.execute.side_effect = Exception("falhou")
+
+    res = client.post(
+        "/api/historico/1/apagar",
+        headers={"x-usuario-id": "user-abc"},
+    )
+
+    assert res.status_code == 500
+    assert "Erro ao apagar marco" in res.json()["detail"]

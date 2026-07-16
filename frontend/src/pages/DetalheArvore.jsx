@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import Loading from "../components/Loading";
@@ -40,6 +40,25 @@ function IconeCalendario() {
   );
 }
 
+function IconeApagar() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M4 7h16M9 7V4h6v3m-8 0 1 13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-13"
+      />
+    </svg>
+  );
+}
+
 function IconeQrcode() {
   return (
     <svg
@@ -73,6 +92,7 @@ function IconeQrcode() {
 
 export default function DetalheArvore() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { usuario, isAutenticado, isAdmin } = useAuth();
 
   const [arvore, setArvore] = useState(null);
@@ -104,6 +124,33 @@ export default function DetalheArvore() {
     carregarDados();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function handleApagarArvore() {
+    const confirmado = window.confirm(
+      "Tem certeza que deseja apagar esta árvore? Essa ação não pode ser desfeita.",
+    );
+    if (!confirmado) return;
+
+    try {
+      await api.post(`/api/arvore/${id}/apagar`);
+      navigate("/arvores");
+    } catch (err) {
+      window.alert(
+        err.response?.data?.detail ?? "Não foi possível apagar a árvore.",
+      );
+    }
+  }
+
+  async function handleApagarMarco(marco) {
+    try {
+      await api.post(`/api/historico/${marco.id}/apagar`);
+      await carregarDados();
+    } catch (err) {
+      window.alert(
+        err.response?.data?.detail ?? "Não foi possível apagar o marco.",
+      );
+    }
+  }
 
   if (carregando) return <Loading texto="Carregando árvore..." />;
 
@@ -209,6 +256,17 @@ export default function DetalheArvore() {
             </Link>
           )}
 
+          {isAdmin && (
+            <button
+              onClick={handleApagarArvore}
+              title="Remover árvore"
+              aria-label="Remover árvore"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-forest-600 transition hover:bg-red-100 hover:text-red-700"
+            >
+              <IconeApagar />
+            </button>
+          )}
+
           {arvore.latitude != null && arvore.longitude != null && (
             <button
               onClick={() => setMostrarMapa(true)}
@@ -250,7 +308,11 @@ export default function DetalheArvore() {
         />
       )}
 
-      <Timeline marcos={marcos} onEditarMarco={setMarcoEditando} />
+      <Timeline
+        marcos={marcos}
+        onEditarMarco={setMarcoEditando}
+        onApagarMarco={handleApagarMarco}
+      />
 
       {isAutenticado && (
         <div className="mt-8">

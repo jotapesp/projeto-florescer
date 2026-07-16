@@ -1,12 +1,21 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Timeline from "../../src/components/Timeline";
-import { renderComProvedores } from "../test-utils";
+import api from "../../src/services/api";
+import {
+  renderComProvedores,
+  salvarUsuarioLogado,
+  usuarioLogado,
+} from "../test-utils";
 
 vi.mock("../../src/services/api", () => ({
   default: { get: vi.fn() },
 }));
+
+beforeEach(() => {
+  api.get.mockResolvedValue({ data: {} });
+});
 
 function formatarDataEsperada(data) {
   return new Date(data).toLocaleDateString("pt-BR", {
@@ -224,6 +233,57 @@ describe("Timeline", () => {
       screen.getByRole("heading", { name: "Na estufa" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Comentário")).toBeInTheDocument();
+  });
+
+  it("pede confirmação antes de apagar o marco; cancelar não chama onApagarMarco nem fecha o popup", async () => {
+    salvarUsuarioLogado(usuarioLogado());
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const onApagarMarco = vi.fn();
+    const marcosComRegistrador = [
+      marcos[0],
+      { ...marcos[1], registrado_por: "user-1" },
+    ];
+
+    renderComProvedores(
+      <Timeline marcos={marcosComRegistrador} onApagarMarco={onApagarMarco} />,
+    );
+
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Ver detalhes: Cresceu bastante" })[0],
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Apagar" }));
+
+    expect(window.confirm).toHaveBeenCalled();
+    expect(onApagarMarco).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("heading", { name: "Na estufa" }),
+    ).toBeInTheDocument();
+  });
+
+  it("ao confirmar, chama onApagarMarco com o marco e fecha o popup", async () => {
+    salvarUsuarioLogado(usuarioLogado());
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const onApagarMarco = vi.fn();
+    const marcosComRegistrador = [
+      marcos[0],
+      { ...marcos[1], registrado_por: "user-1" },
+    ];
+
+    renderComProvedores(
+      <Timeline marcos={marcosComRegistrador} onApagarMarco={onApagarMarco} />,
+    );
+
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Ver detalhes: Cresceu bastante" })[0],
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Apagar" }));
+
+    expect(onApagarMarco).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "2", comentario: "Cresceu bastante" }),
+    );
+    expect(
+      screen.queryByRole("heading", { name: "Na estufa" }),
+    ).not.toBeInTheDocument();
   });
 
   it("no desktop, conecta a próxima linha a partir do último marco da linha, não do do meio", () => {

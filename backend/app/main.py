@@ -521,7 +521,7 @@ async def editar_historico(
     except HTTPException as http_err:
         raise http_err
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erro ao adicionar dados de acompanhamento: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Erro ao editar dados de acompanhamento: {str(e)}")
 
 @app.post("/api/historico/{historico_id}/apagar")
 async def apagar_historico(

@@ -62,6 +62,45 @@ describe("PainelEvento", () => {
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("não mostra os botões de editar/apagar quando as props não são passadas", () => {
+    render(
+      <PainelEvento titulo="Título" onClose={vi.fn()}>
+        <p>Conteúdo</p>
+      </PainelEvento>,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Editar" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Apagar" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra e aciona o botão de editar quando onEditar é passado", async () => {
+    const onEditar = vi.fn();
+    render(
+      <PainelEvento titulo="Título" onClose={vi.fn()} onEditar={onEditar}>
+        <p>Conteúdo</p>
+      </PainelEvento>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    expect(onEditar).toHaveBeenCalled();
+  });
+
+  it("mostra e aciona o botão de apagar quando onApagar é passado", async () => {
+    const onApagar = vi.fn();
+    render(
+      <PainelEvento titulo="Título" onClose={vi.fn()} onApagar={onApagar}>
+        <p>Conteúdo</p>
+      </PainelEvento>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Apagar" }));
+    expect(onApagar).toHaveBeenCalled();
+  });
 });
 
 describe("CampoInfo", () => {
