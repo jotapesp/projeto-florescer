@@ -191,4 +191,64 @@ describe("PainelHistorico", () => {
 
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
   });
+
+  it("não mostra o botão de apagar para visitante anônimo", () => {
+    renderComProvedores(
+      <PainelHistorico
+        evento={{ etapa: "estufa", registrado_por: "user-1" }}
+        onClose={vi.fn()}
+        onApagar={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Apagar" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("não mostra o botão de apagar pra quem não registrou o marco", () => {
+    salvarUsuarioLogado(usuarioLogado());
+
+    renderComProvedores(
+      <PainelHistorico
+        evento={{ etapa: "estufa", registrado_por: "outro-user" }}
+        onClose={vi.fn()}
+        onApagar={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Apagar" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra o botão de apagar e chama onApagar pra quem registrou o marco", async () => {
+    salvarUsuarioLogado(usuarioLogado());
+    const onApagar = vi.fn();
+
+    renderComProvedores(
+      <PainelHistorico
+        evento={{ etapa: "estufa", registrado_por: "user-1" }}
+        onClose={vi.fn()}
+        onApagar={onApagar}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Apagar" }));
+    expect(onApagar).toHaveBeenCalled();
+  });
+
+  it("mostra o botão de apagar pro admin, mesmo sem ser quem registrou", () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+
+    renderComProvedores(
+      <PainelHistorico
+        evento={{ etapa: "estufa", registrado_por: "outro-user" }}
+        onClose={vi.fn()}
+        onApagar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Apagar" })).toBeInTheDocument();
+  });
 });

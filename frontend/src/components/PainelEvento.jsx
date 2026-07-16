@@ -13,7 +13,32 @@ export function CampoInfo({ label, valor }) {
   );
 }
 
-export default function PainelEvento({ titulo, onClose, onEditar, children }) {
+function IconeApagar() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M4 7h16M9 7V4h6v3m-8 0 1 13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-13"
+      />
+    </svg>
+  );
+}
+
+export default function PainelEvento({
+  titulo,
+  onClose,
+  onEditar,
+  onApagar,
+  children,
+}) {
   useEffect(() => {
     function handleKeyDown(event) {
       if (event.key === "Escape") onClose();
@@ -55,6 +80,16 @@ export default function PainelEvento({ titulo, onClose, onEditar, children }) {
                     d="m16.5 3.5 4 4L7 21H3v-4L16.5 3.5Z"
                   />
                 </svg>
+              </button>
+            )}
+            {onApagar && (
+              <button
+                onClick={onApagar}
+                title="Apagar"
+                aria-label="Apagar"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-forest-500 transition hover:bg-red-100 hover:text-red-700"
+              >
+                <IconeApagar />
               </button>
             )}
             <button

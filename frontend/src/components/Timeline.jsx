@@ -109,7 +109,7 @@ function MarcoDesktop({ marco, onAmpliar, onSelecionar }) {
   );
 }
 
-export default function Timeline({ marcos, onEditarMarco }) {
+export default function Timeline({ marcos, onEditarMarco, onApagarMarco }) {
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
   const [eventoSelecionado, setEventoSelecionado] = useState(null);
 
@@ -231,6 +231,14 @@ export default function Timeline({ marcos, onEditarMarco }) {
           onClose={() => setEventoSelecionado(null)}
           onEditar={() => {
             onEditarMarco?.(eventoSelecionado);
+            setEventoSelecionado(null);
+          }}
+          onApagar={() => {
+            const confirmado = window.confirm(
+              "Tem certeza que deseja apagar este marco? Essa ação não pode ser desfeita.",
+            );
+            if (!confirmado) return;
+            onApagarMarco?.(eventoSelecionado);
             setEventoSelecionado(null);
           }}
         />

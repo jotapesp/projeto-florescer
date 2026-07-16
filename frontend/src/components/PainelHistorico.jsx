@@ -10,7 +10,7 @@ function formatarData(data) {
   return data ? parseDataSegura(data).toLocaleDateString("pt-BR") : null;
 }
 
-export default function PainelHistorico({ evento, onClose, onEditar }) {
+export default function PainelHistorico({ evento, onClose, onEditar, onApagar }) {
   const [autorNome, setAutorNome] = useState(null);
   const { usuario, isAdmin } = useAuth();
   const podeEditar =
@@ -39,6 +39,7 @@ export default function PainelHistorico({ evento, onClose, onEditar }) {
       titulo={titulo}
       onClose={onClose}
       onEditar={podeEditar ? onEditar : undefined}
+      onApagar={podeEditar ? onApagar : undefined}
     >
       <CampoInfo label="Comentário" valor={evento.comentario} />
       <CampoInfo

@@ -47,6 +47,7 @@ function renderDetalhe() {
       <AuthProvider>
         <Routes>
           <Route path="/arvore/:id" element={<DetalheArvore />} />
+          <Route path="/arvores" element={<div>Todas as árvores</div>} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -406,5 +407,99 @@ describe("DetalheArvore", () => {
     expect(
       screen.queryByRole("button", { name: "Editar" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("não mostra o botão de remover árvore pra usuário comum", async () => {
+    salvarUsuarioLogado(usuarioLogado());
+    configurarRespostasIniciais([]);
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    expect(
+      screen.queryByRole("button", { name: "Remover árvore" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("mostra o botão de remover árvore pro admin; cancelar não chama a API", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarRespostasIniciais([]);
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remover árvore" }),
+    );
+
+    expect(window.confirm).toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("admin confirma remover árvore: chama a API e navega pra /arvores", async () => {
+    salvarUsuarioLogado(usuarioLogado({ role: "admin" }));
+    configurarRespostasIniciais([]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    api.post.mockResolvedValueOnce({ data: { status: "Árvore 1 apagada" } });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remover árvore" }),
+    );
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/api/arvore/1/apagar"),
+    );
+    expect(await screen.findByText("Todas as árvores")).toBeInTheDocument();
+  });
+
+  it("apaga o marco quando confirmado, e recarrega os dados da árvore", async () => {
+    const usuario = usuarioLogado();
+    salvarUsuarioLogado(usuario);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    let historicoAtual = [
+      {
+        id: 5,
+        comentario: "Cresceu bastante",
+        etapa: "estufa",
+        registrado_por: usuario.id,
+        data_atualizacao: "2026-07-05T12:00:00",
+      },
+    ];
+    api.get.mockImplementation((url) => {
+      if (url === "/api/arvore/1") {
+        return Promise.resolve({ data: { arvore: [arvore] } });
+      }
+      if (url === "/api/arvore/1/historico") {
+        return Promise.resolve({ data: { historico: historicoAtual } });
+      }
+      return Promise.reject(new Error(`URL inesperada: ${url}`));
+    });
+    api.post.mockImplementation((url) => {
+      if (url === "/api/historico/5/apagar") {
+        historicoAtual = [];
+        return Promise.resolve({ data: { status: "Marco 5 apagado" } });
+      }
+      return Promise.reject(new Error(`URL inesperada: ${url}`));
+    });
+
+    renderDetalhe();
+
+    await waitFor(() => expect(screen.getByText("Ely Jr.")).toBeInTheDocument());
+    await userEvent.click(
+      screen.getAllByRole("button", { name: /Ver detalhes: Cresceu bastante/ })[0],
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Apagar" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/api/historico/5/apagar"),
+    );
+    await waitFor(() =>
+      expect(screen.queryAllByText("Cresceu bastante")).toHaveLength(0),
+    );
   });
 });
